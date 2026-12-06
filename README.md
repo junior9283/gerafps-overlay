@@ -36,15 +36,17 @@ O **GeraFPS** mostra por cima do jogo, em tempo real:
 | **CPU** | modelo (ex.: Intel Core i5-10500H), uso (%), temperatura (°C), clock médio (GHz) e consumo (W) |
 | **GPU** | modelo (ex.: NVIDIA GeForce GTX 1650), uso (%), temperatura, *hot spot*, clock (MHz) e consumo (W) |
 | **Memória** | VRAM usada/total e RAM usada/total |
-| **Extras** | nome do jogo em foco, relógio e gráfico de FPS |
+| **Extras** | nome do jogo em foco e relógio |
+
+Cada métrica numérica pode aparecer como **número** ou como **gráfico de linha do tempo** (estilo MSI Afterburner): basta clicar no ícone de gráfico ao lado dela. A atualização vai de **100 ms** a 2 s.
 
 Temperaturas mudam de cor ao passar dos limites de **alerta** e **crítico**, que você configura.
 
 ### Prints
 
-| Vertical completo | Uma linha | Mínimo |
-|---|---|---|
-| ![vertical](docs/images/overlay-vertical.png) | ![horizontal](docs/images/overlay-horizontal.png) | ![mínimo](docs/images/overlay-minimal.png) |
+| Vertical completo | Uma linha | Mínimo | Com gráficos |
+|---|---|---|---|
+| ![vertical](docs/images/overlay-vertical.png) | ![horizontal](docs/images/overlay-horizontal.png) | ![mínimo](docs/images/overlay-minimal.png) | ![gráficos](docs/images/overlay-graphs.png) |
 
 | Métricas | Aparência (com as cores dos nomes) |
 |---|---|
@@ -169,15 +171,17 @@ Issues e pull requests são bem-vindos. Antes de enviar, rode `dotnet test`.
 | **CPU** | model (e.g. Intel Core i5-10500H), usage (%), temperature (°C), average clock (GHz) and power (W) |
 | **GPU** | model (e.g. NVIDIA GeForce GTX 1650), usage (%), temperature, hot spot, clock (MHz) and power (W) |
 | **Memory** | used/total VRAM and used/total RAM |
-| **Extras** | focused game name, clock and FPS graph |
+| **Extras** | focused game name and clock |
+
+Every numeric metric can be shown as a **number** or as a **timeline graph** (MSI Afterburner style): just click the graph icon next to it. Refresh goes from **100 ms** to 2 s.
 
 Temperatures change color when they cross your **warning** and **critical** thresholds.
 
 ### Screenshots
 
-| Full vertical | Single line | Minimal |
-|---|---|---|
-| ![vertical](docs/images/overlay-vertical.png) | ![horizontal](docs/images/overlay-horizontal.png) | ![minimal](docs/images/overlay-minimal.png) |
+| Full vertical | Single line | Minimal | With graphs |
+|---|---|---|---|
+| ![vertical](docs/images/overlay-vertical.png) | ![horizontal](docs/images/overlay-horizontal.png) | ![minimal](docs/images/overlay-minimal.png) | ![graphs](docs/images/overlay-graphs.png) |
 
 | Metrics | Appearance (with name colors) |
 |---|---|
