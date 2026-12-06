@@ -31,23 +31,35 @@ public sealed class AppSettings
         [Metric.ProcessName] = L.T("Nome do jogo", "Game name"), [Metric.Clock] = L.T("Relógio", "Clock"),
     };
 
-    public static MetricGroup GroupOf(Metric m) => m switch
-    {
-        Metric.Fps or Metric.Low1 or Metric.FrameTime => MetricGroup.Fps,
-        Metric.CpuName or Metric.CpuLoad or Metric.CpuTemp or Metric.CpuClock or Metric.CpuPower => MetricGroup.Cpu,
-        Metric.GpuName or Metric.GpuLoad or Metric.GpuTemp or Metric.GpuHotSpot or Metric.GpuClock or Metric.GpuPower => MetricGroup.Gpu,
-        Metric.Vram or Metric.Ram => MetricGroup.Memory,
-        _ => MetricGroup.Extras,
-    };
+    /// <summary>
+    /// Catálogo das linhas do overlay, na ordem de exibição: grupo nas configurações, rótulo,
+    /// nome do hardware mostrado acima (opcional) e métricas numéricas (as únicas que podem virar gráfico).
+    /// Métricas fora daqui (nome do jogo, relógio) são "extras".
+    /// </summary>
+    public static readonly (MetricGroup Group, string Label, Metric? Name, Metric[] Values)[] Rows =
+    [
+        (MetricGroup.Fps, "FPS", null, [Metric.Fps, Metric.Low1, Metric.FrameTime]),
+        (MetricGroup.Cpu, "CPU", Metric.CpuName, [Metric.CpuLoad, Metric.CpuTemp, Metric.CpuClock, Metric.CpuPower]),
+        (MetricGroup.Gpu, "GPU", Metric.GpuName, [Metric.GpuLoad, Metric.GpuTemp, Metric.GpuHotSpot, Metric.GpuClock, Metric.GpuPower]),
+        (MetricGroup.Memory, "VRAM", null, [Metric.Vram]),
+        (MetricGroup.Memory, "RAM", null, [Metric.Ram]),
+    ];
+
+    public static MetricGroup GroupOf(Metric m) =>
+        Array.Find(Rows, r => r.Name == m || r.Values.Contains(m)) is { Label: not null } row ? row.Group : MetricGroup.Extras;
+
+    public static bool IsGraphable(Metric m) => Array.Exists(Rows, r => r.Values.Contains(m));
+
+    private static Metric[] ValuesOf(MetricGroup g) => Rows.Where(r => r.Group == g).SelectMany(r => r.Values).ToArray();
 
     public const string DefaultFont = "Consolas";
     public const string DefaultHotkey = "Ctrl+Shift+F12";
-    public const int DefaultIntervalMs = 1000;
+    public const int DefaultIntervalMs = 1000, MinIntervalMs = 100;
     public const double MinFontSize = 8, MaxFontSize = 48;
     private static readonly AppSettings Defaults = new();
-    private static readonly Metric[] FpsMetrics = [Metric.Fps, Metric.Low1, Metric.FrameTime];
-    private static readonly Metric[] CpuMetrics = [Metric.CpuLoad, Metric.CpuTemp, Metric.CpuClock, Metric.CpuPower];
-    private static readonly Metric[] GpuMetrics = [Metric.GpuLoad, Metric.GpuTemp, Metric.GpuHotSpot, Metric.GpuClock, Metric.GpuPower, Metric.Vram];
+    private static readonly Metric[] FpsMetrics = ValuesOf(MetricGroup.Fps);
+    private static readonly Metric[] CpuMetrics = ValuesOf(MetricGroup.Cpu);
+    private static readonly Metric[] GpuMetrics = [.. ValuesOf(MetricGroup.Gpu), Metric.Vram]; // a VRAM vem do sensor da GPU
 
     public OverlayPosition Position { get; set; } = OverlayPosition.TopLeft;
     public int Monitor { get; set; }
@@ -65,6 +77,8 @@ public sealed class AppSettings
     public string WarnColor { get; set; } = "#FFC107";
     public string CritColor { get; set; } = "#FF5252";
     public bool Horizontal { get; set; }
+    /// <summary>Legado (até 1.4): "Gráfico de FPS". Migrado para <see cref="GraphMetrics"/> no Normalize.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool ShowFpsGraph { get; set; }
     public int UpdateIntervalMs { get; set; } = DefaultIntervalMs;
     public int TempWarn { get; set; } = 75;
@@ -80,7 +94,12 @@ public sealed class AppSettings
         Metric.GpuLoad, Metric.GpuTemp, Metric.Vram, Metric.Ram,
     ];
 
+    /// <summary>Métricas mostradas como gráfico de linha do tempo em vez de número.</summary>
+    public HashSet<Metric> GraphMetrics { get; set; } = [];
+
     public bool Has(Metric m) => Metrics.Contains(m);
+    public bool ShowsGraph(Metric m) => Metrics.Contains(m) && GraphMetrics.Contains(m);
+    public bool ShowsNumber(Metric m) => Metrics.Contains(m) && !GraphMetrics.Contains(m);
 
     [JsonIgnore] public bool NeedsFps => FpsMetrics.Any(Metrics.Contains);
     [JsonIgnore] public bool NeedsCpu => CpuMetrics.Any(Metrics.Contains);
@@ -90,12 +109,18 @@ public sealed class AppSettings
     public AppSettings Normalize()
     {
         Metrics ??= [];
+        GraphMetrics ??= [];
+        if (ShowFpsGraph)
+        {
+            GraphMetrics.Add(Metric.Fps);
+            ShowFpsGraph = false;
+        }
         Monitor = Math.Max(0, Monitor);
         OffsetX = Math.Clamp(OffsetX, 0, 4000);
         OffsetY = Math.Clamp(OffsetY, 0, 4000);
         FontSize = Math.Clamp(FontSize, MinFontSize, MaxFontSize);
         BackgroundOpacity = Math.Clamp(BackgroundOpacity, 0, 1);
-        UpdateIntervalMs = Math.Clamp(UpdateIntervalMs, 250, 5000);
+        UpdateIntervalMs = Math.Clamp(UpdateIntervalMs, MinIntervalMs, 5000);
         TempWarn = Math.Clamp(TempWarn, 30, 120);
         TempCrit = Math.Clamp(TempCrit, TempWarn, 130);
         if (string.IsNullOrWhiteSpace(FontFamily)) FontFamily = DefaultFont;

@@ -7,8 +7,7 @@
     <Border x:Name="Panel" CornerRadius="6" Padding="8,5">
         <StackPanel>
             <TextBlock x:Name="Lines" FontWeight="SemiBold" TextOptions.TextFormattingMode="Display" />
-            <Polyline x:Name="Graph" Width="150" Height="28" Margin="0,4,0,0" StrokeThickness="1.5"
-                      Stretch="None" Visibility="Collapsed" />
+            <StackPanel x:Name="Graphs" />
         </StackPanel>
     </Border>
 </Window>

@@ -129,6 +129,31 @@ public class OverlayFormatterTests
             Enum.GetValues<Metric>().Where(m => AppSettings.GroupOf(m) == MetricGroup.Extras));
 
     [Fact]
+    public void Graph_metrics_leave_the_text_rows_and_become_samples()
+    {
+        var s = new AppSettings { Metrics = [Metric.CpuLoad, Metric.CpuTemp, Metric.Ram], GraphMetrics = [Metric.CpuTemp, Metric.Ram] };
+        var rows = OverlayFormatter.Build(s, Hw, FrameStats.Empty, null, DateTime.Now, PtBr);
+        var graphs = OverlayFormatter.Graphs(s, Hw, FrameStats.Empty, PtBr);
+
+        Assert.Equal(["CPU"], rows.Select(r => r.Label));   // só o uso continua como número
+        Assert.Single(rows[0].Values);
+        Assert.Equal([Metric.CpuTemp, Metric.Ram], graphs.Select(g => g.Metric));
+        Assert.Equal((double?)Hw.CpuTemp, graphs[0].Value);
+        Assert.Null(graphs[0].Ceiling);                       // temperatura: escala automática
+        Assert.Equal((double?)Hw.RamTotalGb, graphs[1].Ceiling); // memória: escala até o total
+    }
+
+    [Fact]
+    public void Graph_mode_is_ignored_for_disabled_or_non_numeric_metrics()
+    {
+        var s = new AppSettings { Metrics = [Metric.Clock], GraphMetrics = [Metric.Fps, Metric.Clock] };
+        Assert.Empty(OverlayFormatter.Graphs(s, Hw, FrameStats.Empty, PtBr));
+        Assert.False(AppSettings.IsGraphable(Metric.Clock));
+        Assert.False(AppSettings.IsGraphable(Metric.GpuName));
+        Assert.True(AppSettings.IsGraphable(Metric.Vram));
+    }
+
+    [Fact]
     public void Unknown_hardware_name_shows_placeholder() =>
         Assert.Equal("--", OverlayFormatter.Build(new AppSettings { Metrics = [Metric.GpuName] },
             HardwareSnapshot.Empty, FrameStats.Empty, null, DateTime.Now, PtBr)[0].Values[0].Text);
@@ -188,7 +213,7 @@ public class SettingsTests
         var s = SettingsStore.Deserialize("""{"FontSize":500,"BackgroundOpacity":-3,"UpdateIntervalMs":1,"TempWarn":90,"TempCrit":10,"Metrics":null,"Hotkey":""}""");
         Assert.Equal(AppSettings.MaxFontSize, s.FontSize);
         Assert.Equal(0, s.BackgroundOpacity);
-        Assert.Equal(250, s.UpdateIntervalMs);
+        Assert.Equal(AppSettings.MinIntervalMs, s.UpdateIntervalMs);
         Assert.Equal(90, s.TempCrit);
         Assert.NotNull(s.Metrics);
         Assert.Equal(AppSettings.DefaultHotkey, s.Hotkey);
@@ -203,6 +228,19 @@ public class SettingsTests
     [InlineData("<script>", "#7FD4FF")]
     public void Normalize_validates_colors(string input, string expected) =>
         Assert.Equal(expected, new AppSettings { LabelColor = input }.Normalize().LabelColor);
+
+    [Fact]
+    public void Legacy_fps_graph_migrates_to_graph_metrics()
+    {
+        var s = SettingsStore.Deserialize("""{"ShowFpsGraph": true, "Metrics": ["Fps"]}""");
+        Assert.Contains(Metric.Fps, s.GraphMetrics);
+        Assert.False(s.ShowFpsGraph);
+        Assert.DoesNotContain("ShowFpsGraph", SettingsStore.Serialize(s));
+    }
+
+    [Fact]
+    public void Update_interval_allows_100_ms() =>
+        Assert.Equal(100, new AppSettings { UpdateIntervalMs = 10 }.Normalize().UpdateIntervalMs);
 
     [Fact]
     public void Normalize_also_validates_name_colors()

@@ -213,7 +213,7 @@ public partial class App : Application
         var hw = await Task.Run(() => _hardware.Read(s.NeedsCpu, s.NeedsGpu, s.Has(Metric.Ram),
             s.NeedsGpu || s.Has(Metric.GpuName) ? _gpuActivity.AdapterFor(pid) : null), ct);
         var fps = s.NeedsFps ? _presents.GetStats(pid) : FrameStats.Empty;
-        overlay.Render(OverlayFormatter.Build(s, hw, fps, name, DateTime.Now), fps);
+        overlay.Render(OverlayFormatter.Build(s, hw, fps, name, DateTime.Now), OverlayFormatter.Graphs(s, hw, fps));
     }
 
     private void Notify(string text, WinForms.ToolTipIcon icon) => _tray?.ShowBalloonTip(5000, "GeraFPS", text, icon);

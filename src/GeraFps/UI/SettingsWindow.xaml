@@ -53,8 +53,9 @@
                 <DockPanel>
                     <Button Style="{StaticResource GhostButton}" Click="OnReset" Content="{core:T Pt='Restaurar padrão', En='Reset to defaults'}" />
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                        <Button Content="{core:T Pt='Fechar', En='Close'}" IsCancel="True" />
-                        <Button Content="{core:T Pt='Aplicar', En='Apply'}" Click="OnApply" />
+                        <TextBlock x:Name="SavedText" Visibility="Collapsed" Foreground="{StaticResource Accent}" Margin="0,0,8,0"
+                                   Text="{core:T Pt='✓ Salvo', En='✓ Saved'}" />
+                        <Button Content="{core:T Pt='Fechar', En='Close'}" IsCancel="True" Click="OnClose" />
                         <Button Style="{StaticResource PrimaryButton}" Content="{core:T Pt='Salvar', En='Save'}" Click="OnSave" IsDefault="True" />
                     </StackPanel>
                 </DockPanel>
@@ -81,7 +82,6 @@
                                 <StackPanel>
                                     <TextBlock Style="{StaticResource CardTitle}" Text="Extras" />
                                     <StackPanel x:Name="ExtraGroup" />
-                                    <CheckBox x:Name="GraphBox" Content="{core:T Pt='Gráfico de FPS', En='FPS graph'}" />
                                 </StackPanel>
                             </Border>
                         </StackPanel>
@@ -221,7 +221,7 @@
                                     <TextBlock Style="{StaticResource CardTitle}" Text="{core:T Pt='Atualização', En='Refresh'}" />
                                     <ComboBox x:Name="IntervalBox" />
                                     <TextBlock Style="{StaticResource Muted}" Margin="0,8,0,0"
-                                               Text="{core:T Pt='1 s é o melhor equilíbrio; intervalos menores usam mais CPU.', En='1 s is the best balance; shorter intervals use more CPU.'}" />
+                                               Text="{core:T Pt='Abaixo de 1 s o overlay reage mais rápido, mas usa mais CPU (100 ms custa cerca de 10× o de 1 s).', En='Below 1 s the overlay reacts faster but uses more CPU (100 ms costs about 10× as much as 1 s).'}" />
                                 </StackPanel>
                             </Border>
                             <Border Style="{StaticResource Card}">

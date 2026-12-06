@@ -6,6 +6,9 @@ public enum Severity { Normal, Warn, Crit }
 
 public sealed record OverlayValue(string Text, Severity Severity = Severity.Normal);
 
+/// <summary>Amostra de uma métrica em modo gráfico. <paramref name="Ceiling"/>: topo fixo da escala, se houver.</summary>
+public sealed record GraphSample(Metric Metric, string Label, double? Value, double? Ceiling, OverlayValue Text);
+
 /// <param name="IsName">Linha de nome (CPU, GPU, jogo), desenhada com as cores de destaque.</param>
 public sealed record OverlayRow(string Label, IReadOnlyList<OverlayValue> Values, bool IsName = false);
 
@@ -41,39 +44,88 @@ public static class OverlayFormatter
     {
         var c = culture ?? CultureInfo.CurrentCulture;
         var rows = new List<OverlayRow>(9);
-        double? fpsValue = fps.HasData ? fps.Fps : null, low1 = fps.HasData ? fps.Low1Fps : null, ft = fps.HasData ? fps.FrameTimeMs : null;
-
         AddName(rows, s.Has(Metric.ProcessName), processName);
-
-        var v = new List<OverlayValue>(5);
-        if (s.Has(Metric.Fps)) v.Add(new(F(fpsValue, "0", "", c)));
-        if (s.Has(Metric.Low1)) v.Add(new("1% " + F(low1, "0", "", c)));
-        if (s.Has(Metric.FrameTime)) v.Add(new(F(ft, "0.0", " ms", c)));
-        v = AddRow(rows, "FPS", v);
-
-        AddName(rows, s.Has(Metric.CpuName), hw.CpuName);
-        if (s.Has(Metric.CpuLoad)) v.Add(new(F(hw.CpuLoad, "0", "%", c)));
-        if (s.Has(Metric.CpuTemp)) v.Add(Temp(s, hw.CpuTemp, "", c));
-        if (s.Has(Metric.CpuClock)) v.Add(new(F(hw.CpuClockMhz / 1000, "0.0", " GHz", c)));
-        if (s.Has(Metric.CpuPower)) v.Add(new(F(hw.CpuPower, "0", " W", c)));
-        v = AddRow(rows, "CPU", v);
-
-        AddName(rows, s.Has(Metric.GpuName), hw.GpuName);
-        if (s.Has(Metric.GpuLoad)) v.Add(new(F(hw.GpuLoad, "0", "%", c)));
-        if (s.Has(Metric.GpuTemp)) v.Add(Temp(s, hw.GpuTemp, "", c));
-        if (s.Has(Metric.GpuHotSpot)) v.Add(Temp(s, hw.GpuHotSpot, "HS ", c));
-        if (s.Has(Metric.GpuClock)) v.Add(new(F(hw.GpuClockMhz, "0", " MHz", c)));
-        if (s.Has(Metric.GpuPower)) v.Add(new(F(hw.GpuPower, "0", " W", c)));
-        v = AddRow(rows, "GPU", v);
-
-        if (s.Has(Metric.Vram)) v.Add(new(Ratio(hw.VramUsedMb / 1024, hw.VramTotalMb / 1024, c)));
-        v = AddRow(rows, "VRAM", v);
-        if (s.Has(Metric.Ram)) v.Add(new(Ratio(hw.RamUsedGb, hw.RamTotalGb, c)));
-        v = AddRow(rows, "RAM", v);
-
+        foreach (var (_, label, name, metrics) in AppSettings.Rows)
+        {
+            if (name is { } n) AddName(rows, s.Has(n), HardwareName(n, hw));
+            List<OverlayValue>? values = null;
+            foreach (var m in metrics)
+                if (s.ShowsNumber(m)) (values ??= new(5)).Add(Text(s, m, Raw(m, hw, fps), hw, c));
+            if (values is not null) rows.Add(new OverlayRow(label, values));
+        }
         if (s.Has(Metric.Clock)) rows.Add(new("", [new(now.ToString("HH:mm", c))]));
         return rows;
     }
+
+    /// <summary>Uma amostra por métrica em modo gráfico, na ordem do overlay.</summary>
+    public static IReadOnlyList<GraphSample> Graphs(AppSettings s, HardwareSnapshot hw, FrameStats fps, IFormatProvider? culture = null)
+    {
+        if (s.GraphMetrics.Count == 0) return []; // caso comum: nenhum gráfico, nenhum trabalho
+        var c = culture ?? CultureInfo.CurrentCulture;
+        var samples = new List<GraphSample>(s.GraphMetrics.Count);
+        foreach (var (_, label, _, metrics) in AppSettings.Rows)
+            foreach (var m in metrics)
+                if (s.ShowsGraph(m))
+                {
+                    double? v = Raw(m, hw, fps);
+                    samples.Add(new(m, label, v, Ceiling(m, hw), Text(s, m, v, hw, c)));
+                }
+        return samples;
+    }
+
+    /// <summary>Valor numérico da métrica (o que o gráfico desenha); null sem leitura.</summary>
+    public static double? Raw(Metric m, HardwareSnapshot hw, FrameStats fps) => m switch
+    {
+        Metric.Fps => fps.HasData ? fps.Fps : null,
+        Metric.Low1 => fps.HasData ? fps.Low1Fps : null,
+        Metric.FrameTime => fps.HasData ? fps.FrameTimeMs : null,
+        Metric.CpuLoad => hw.CpuLoad,
+        Metric.CpuTemp => hw.CpuTemp,
+        Metric.CpuClock => hw.CpuClockMhz / 1000,
+        Metric.CpuPower => hw.CpuPower,
+        Metric.GpuLoad => hw.GpuLoad,
+        Metric.GpuTemp => hw.GpuTemp,
+        Metric.GpuHotSpot => hw.GpuHotSpot,
+        Metric.GpuClock => hw.GpuClockMhz,
+        Metric.GpuPower => hw.GpuPower,
+        Metric.Vram => hw.VramUsedMb / 1024,
+        Metric.Ram => hw.RamUsedGb,
+        _ => null,
+    };
+
+    /// <summary>Topo fixo da escala do gráfico quando existe (100% ou o total de memória); senão, escala automática.</summary>
+    private static double? Ceiling(Metric m, HardwareSnapshot hw) => m switch
+    {
+        Metric.CpuLoad or Metric.GpuLoad => 100,
+        Metric.Vram => hw.VramTotalMb / 1024,
+        Metric.Ram => hw.RamTotalGb,
+        _ => null,
+    };
+
+    private static string? HardwareName(Metric m, HardwareSnapshot hw) => m switch
+    {
+        Metric.CpuName => hw.CpuName,
+        Metric.GpuName => hw.GpuName,
+        _ => null,
+    };
+
+    /// <summary>Texto da métrica a partir do valor já lido (<paramref name="v"/>), com unidade e severidade.</summary>
+    private static OverlayValue Text(AppSettings s, Metric m, double? v, HardwareSnapshot hw, IFormatProvider c) =>
+        m switch
+        {
+            Metric.Fps => new(F(v, "0", "", c)),
+            Metric.Low1 => new("1% " + F(v, "0", "", c)),
+            Metric.FrameTime => new(F(v, "0.0", " ms", c)),
+            Metric.CpuLoad or Metric.GpuLoad => new(F(v, "0", "%", c)),
+            Metric.CpuTemp or Metric.GpuTemp => Temp(s, v, "", c),
+            Metric.GpuHotSpot => Temp(s, v, "HS ", c),
+            Metric.CpuClock => new(F(v, "0.0", " GHz", c)),
+            Metric.GpuClock => new(F(v, "0", " MHz", c)),
+            Metric.CpuPower or Metric.GpuPower => new(F(v, "0", " W", c)),
+            Metric.Vram => new(Ratio(v, hw.VramTotalMb / 1024, c)),
+            Metric.Ram => new(Ratio(v, hw.RamTotalGb, c)),
+            _ => new(NoData),
+        };
 
     /// <summary>Linha só com um nome (jogo/hardware), sem rótulo.</summary>
     private static void AddName(List<OverlayRow> rows, bool show, string? text)
@@ -81,21 +133,13 @@ public static class OverlayFormatter
         if (show) rows.Add(new("", [new(string.IsNullOrEmpty(text) ? NoData : text)], IsName: true));
     }
 
-    /// <summary>Adiciona a linha se houver valores e devolve uma lista vazia para a próxima.</summary>
-    private static List<OverlayValue> AddRow(List<OverlayRow> rows, string label, List<OverlayValue> values)
-    {
-        if (values.Count == 0) return values;
-        rows.Add(new OverlayRow(label, values));
-        return new List<OverlayValue>(5);
-    }
-
     private static string F(double? value, string format, string unit, IFormatProvider c) =>
         value is { } x && double.IsFinite(x) ? x.ToString(format, c) + unit : NoData;
 
-    private static OverlayValue Temp(AppSettings s, float? value, string prefix, IFormatProvider c) =>
+    private static OverlayValue Temp(AppSettings s, double? value, string prefix, IFormatProvider c) =>
         new(prefix + F(value, "0", "°C", c),
             value >= s.TempCrit ? Severity.Crit : value >= s.TempWarn ? Severity.Warn : Severity.Normal);
 
-    private static string Ratio(float? used, float? total, IFormatProvider c) =>
+    private static string Ratio(double? used, double? total, IFormatProvider c) =>
         total is > 0 ? $"{F(used, "0.0", "", c)}/{F(total, "0.0", " GB", c)}" : F(used, "0.0", " GB", c);
 }
