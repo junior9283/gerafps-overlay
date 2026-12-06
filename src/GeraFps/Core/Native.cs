@@ -51,7 +51,7 @@ internal static partial class Native
                 using var p = System.Diagnostics.Process.GetProcessById(pid);
                 name = p.ProcessName;
             }
-            catch (ArgumentException) { }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException) { } // processo já encerrou
         }
         return _lastForeground = (pid, name);
     }

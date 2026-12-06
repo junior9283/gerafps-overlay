@@ -52,10 +52,10 @@ Temperaturas mudam de cor ao passar dos limites de **alerta** e **crítico**, qu
 
 ### Destaques
 
-- **Leve:** cerca de 0,3% da CPU em uso contínuo (1 atualização por segundo), e a captura de FPS desliga sozinha quando o overlay está oculto.
+- **Leve:** cerca de 0,3% da CPU total no PC de teste (1 atualização por segundo), e a captura de FPS desliga sozinha quando o overlay está oculto.
 - **Sem injeção no jogo:** o FPS é medido pelo **ETW** do Windows (mesma técnica do PresentMon da Intel). Nenhuma DLL é injetada e nenhum hook é feito no jogo, o que evita problemas com anti-cheat.
-- **Funciona com DirectX 9/10/11/12, Vulkan e OpenGL.**
-- **Qualquer hardware:** NVIDIA, AMD e Intel (CPU e GPU), via [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor). Em notebooks com duas GPUs, usa a dedicada.
+- **DirectX 9–12** pelos eventos de *Present* do DXGI/D3D9 (testado). **Vulkan e OpenGL** são cobertos pelos eventos do kernel gráfico, sem garantia em todos os jogos.
+- **NVIDIA, AMD e Intel** (CPU e GPU) suportados via [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor). Em notebooks com duas GPUs, usa a dedicada. Testado em Intel Core i5-10500H + NVIDIA GTX 1650 (Windows 11).
 - **Fácil de configurar:** tela de configurações com métricas, canto, monitor, fonte, cores, opacidade e layout em uma linha.
 - **Atalho global** para mostrar/ocultar (padrão `Ctrl+Shift+F12`).
 - **Inicia com o Windows** (opcional).
@@ -181,10 +181,10 @@ Temperatures change color when they cross your **warning** and **critical** thre
 
 ### Highlights
 
-- **Lightweight:** about 0.3% CPU in continuous use (one update per second). FPS capture turns itself off while the overlay is hidden.
+- **Lightweight:** about 0.3% of total CPU on the test PC (one update per second). FPS capture turns itself off while the overlay is hidden.
 - **No injection:** FPS is measured with Windows **ETW** (the same technique as Intel's PresentMon). No DLL injection and no hooks into the game, which keeps it anti-cheat friendly.
-- **Works with DirectX 9/10/11/12, Vulkan and OpenGL.**
-- **Any hardware:** NVIDIA, AMD and Intel (CPU and GPU) via [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor). On dual-GPU laptops, the dedicated GPU is used.
+- **DirectX 9–12** through DXGI/D3D9 *Present* events (tested). **Vulkan and OpenGL** are covered by graphics-kernel events, not guaranteed in every game.
+- **NVIDIA, AMD and Intel** (CPU and GPU) supported via [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor). On dual-GPU laptops, the dedicated GPU is used. Tested on Intel Core i5-10500H + NVIDIA GTX 1650 (Windows 11).
 - **Easy setup:** settings window for metrics, corner, monitor, font, colors, opacity and single-line layout.
 - **Global hotkey** to show/hide (default `Ctrl+Shift+F12`).
 - **Start with Windows** (optional).

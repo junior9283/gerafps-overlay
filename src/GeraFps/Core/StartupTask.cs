@@ -31,23 +31,17 @@ public static class StartupTask
               <Actions Context="Author"><Exec><Command>{SecurityElement.Escape(exePath)}</Command><Arguments>--tray</Arguments></Exec></Actions>
             </Task>
             """;
-        var file = Path.Combine(Path.GetTempPath(), $"gerafps_task_{Guid.NewGuid():N}.xml");
-        try
-        {
-            File.WriteAllText(file, xml, System.Text.Encoding.Unicode);
-            return Run($"/Create /F /TN \"{TaskName}\" /XML \"{file}\"");
-        }
-        finally
-        {
-            File.Delete(file);
-        }
+        using var temp = new SecureTemp(); // a tarefa roda elevada: o XML não pode ficar alterável no %TEMP%
+        var file = temp.File("task.xml");
+        File.WriteAllText(file, xml, System.Text.Encoding.Unicode);
+        return Run($"/Create /F /TN \"{TaskName}\" /XML \"{file}\"");
     }
 
     public static bool Exists() => Run($"/Query /TN \"{TaskName}\"");
 
     private static bool Run(string args)
     {
-        using var p = Process.Start(new ProcessStartInfo("schtasks.exe", args)
+        using var p = Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "schtasks.exe"), args)
         {
             CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true,
         })!;

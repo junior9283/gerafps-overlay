@@ -34,37 +34,8 @@ public sealed class HardwareMonitor : IDisposable
             {
                 _computer = new Computer { IsCpuEnabled = true, IsGpuEnabled = true, IsMemoryEnabled = true };
                 _computer.Open();
-                var all = _computer.Hardware;
-
-                if (all.FirstOrDefault(h => h.HardwareType == HardwareType.Cpu) is { } cpu)
-                {
-                    cpu.Update();
-                    _cpu = new CpuSensors(cpu,
-                        Find(cpu, SensorType.Load, "CPU Total"),
-                        Find(cpu, SensorType.Temperature, "CPU Package", "Core (Tctl/Tdie)", "Core Max", "Core (Tdie)", "Core (Tctl)", "Core Average")
-                            ?? cpu.Sensors.FirstOrDefault(s => s.SensorType == SensorType.Temperature && s.Value > 0),
-                        Find(cpu, SensorType.Power, "CPU Package", "Package"),
-                        cpu.Sensors.Where(s => s.SensorType == SensorType.Clock && s.Name.StartsWith("CPU Core")).ToArray());
-                    CpuTempMissing = _cpu.Temp?.Value is null;
-                }
-
-                var mem = all.FirstOrDefault(h => h.HardwareType == HardwareType.Memory && h.Name.Contains("Total"))
-                          ?? all.FirstOrDefault(h => h.HardwareType == HardwareType.Memory);
-                if (mem is not null)
-                    _memory = new MemSensors(mem, Find(mem, SensorType.Data, "Memory Used"), Find(mem, SensorType.Data, "Memory Available"));
-
-                // Prioriza GPUs dedicadas; a integrada só entra se for a única.
-                var dedicated = all.Where(h => h.HardwareType is HardwareType.GpuNvidia or HardwareType.GpuAmd).ToArray();
-                var gpus = dedicated.Length > 0 ? dedicated : all.Where(h => h.HardwareType == HardwareType.GpuIntel).ToArray();
-                _gpus = gpus.Select(g => new GpuSensors(g,
-                    Find(g, SensorType.Load, "GPU Core", "D3D 3D"),
-                    Find(g, SensorType.Temperature, "GPU Core"),
-                    Find(g, SensorType.Temperature, "GPU Hot Spot"),
-                    Find(g, SensorType.Clock, "GPU Core"),
-                    Find(g, SensorType.Power, "GPU Package", "GPU Power", "GPU Core"),
-                    Find(g, SensorType.SmallData, "GPU Memory Used", "D3D Dedicated Memory Used", "D3D Shared Memory Used"),
-                    Find(g, SensorType.SmallData, "GPU Memory Total", "D3D Dedicated Memory Total", "D3D Shared Memory Total"))).ToArray();
-                GpuName = _gpus.FirstOrDefault()?.Hw.Name;
+                _resolveUntil = Environment.TickCount64 + ResolveWindowMs;
+                ResolveSensors(updateAll: true);
                 Error = null;
             }
             catch (Exception ex)
@@ -74,10 +45,61 @@ public sealed class HardwareMonitor : IDisposable
         }
     }
 
+    private const long ResolveRetryMs = 10_000, ResolveWindowMs = 60_000;
+    private long _nextResolve, _resolveUntil;
+    private bool _incomplete;
+
+    /// <summary>
+    /// Localiza os sensores. Alguns drivers só ativam sensores depois do primeiro Update(), por isso
+    /// todo hardware é atualizado antes. Se faltar algum sensor principal, tenta de novo a cada 10 s,
+    /// só no primeiro minuto (um sensor que não existe na máquina não vira custo permanente).
+    /// </summary>
+    private void ResolveSensors(bool updateAll)
+    {
+        var all = _computer!.Hardware;
+        if (updateAll) foreach (var h in all) h.Update();
+        _nextResolve = Environment.TickCount64 + ResolveRetryMs;
+
+        if (all.FirstOrDefault(h => h.HardwareType == HardwareType.Cpu) is { } cpu)
+        {
+            _cpu = new CpuSensors(cpu,
+                Find(cpu, SensorType.Load, "CPU Total"),
+                Find(cpu, SensorType.Temperature, "CPU Package", "Core (Tctl/Tdie)", "Core Max", "Core (Tdie)", "Core (Tctl)", "Core Average")
+                    ?? cpu.Sensors.FirstOrDefault(s => s.SensorType == SensorType.Temperature && s.Value > 0),
+                Find(cpu, SensorType.Power, "CPU Package", "Package"),
+                cpu.Sensors.Where(s => s.SensorType == SensorType.Clock && s.Name.StartsWith("CPU Core")).ToArray());
+            CpuTempMissing = _cpu.Temp?.Value is null;
+        }
+
+        var mem = all.FirstOrDefault(h => h.HardwareType == HardwareType.Memory && h.Name.Contains("Total"))
+                  ?? all.FirstOrDefault(h => h.HardwareType == HardwareType.Memory);
+        if (mem is not null)
+            _memory = new MemSensors(mem, Find(mem, SensorType.Data, "Memory Used"), Find(mem, SensorType.Data, "Memory Available"));
+
+        // Prioriza GPUs dedicadas; a integrada só entra se for a única.
+        var dedicated = all.Where(h => h.HardwareType is HardwareType.GpuNvidia or HardwareType.GpuAmd).ToArray();
+        var gpus = dedicated.Length > 0 ? dedicated : all.Where(h => h.HardwareType == HardwareType.GpuIntel).ToArray();
+        _gpus = gpus.Select(g => new GpuSensors(g,
+            Find(g, SensorType.Load, "GPU Core", "D3D 3D"),
+            Find(g, SensorType.Temperature, "GPU Core"),
+            Find(g, SensorType.Temperature, "GPU Hot Spot"),
+            Find(g, SensorType.Clock, "GPU Core"),
+            Find(g, SensorType.Power, "GPU Package", "GPU Power", "GPU Core"),
+            Find(g, SensorType.SmallData, "GPU Memory Used", "D3D Dedicated Memory Used", "D3D Shared Memory Used"),
+            Find(g, SensorType.SmallData, "GPU Memory Total", "D3D Dedicated Memory Total", "D3D Shared Memory Total"))).ToArray();
+        GpuName = _gpus.FirstOrDefault()?.Hw.Name;
+
+        _incomplete = _cpu is { Load: null } or { Temp: null } || _memory is { Used: null }
+                      || _gpus.Any(g => g.Load is null || g.Temp is null);
+    }
+
     public HardwareSnapshot Read(bool cpu, bool gpu, bool memory)
     {
         lock (_lock)
         {
+            long now = Environment.TickCount64;
+            // Os Update() das leituras anteriores já ativaram os sensores; aqui basta procurá-los de novo.
+            if (_incomplete && now >= _nextResolve && now <= _resolveUntil) ResolveSensors(updateAll: false);
             var snap = HardwareSnapshot.Empty;
             if (cpu && _cpu is { } c)
             {

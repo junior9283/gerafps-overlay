@@ -22,16 +22,19 @@ public static class PawnIoInstaller
     /// <summary>Baixa, valida e instala. Retorna null em caso de sucesso ou a mensagem de erro.</summary>
     public static async Task<string?> InstallAsync()
     {
-        var file = Path.Combine(Path.GetTempPath(), $"PawnIO_setup_{Guid.NewGuid():N}.exe");
         try
         {
+            using var temp = new SecureTemp();
+            var file = temp.File("PawnIO_setup.exe");
             using (var http = new HttpClient { Timeout = TimeSpan.FromMinutes(2) })
             {
                 var bytes = await http.GetByteArrayAsync(Url);
                 if (!Convert.ToHexString(SHA256.HashData(bytes)).Equals(Sha256, StringComparison.OrdinalIgnoreCase))
                     return L.T("O arquivo baixado não confere com a assinatura esperada.", "Downloaded file hash mismatch.");
+                // Gravado na pasta só de administradores: um processo sem elevação não consegue trocá-lo antes da execução.
                 await File.WriteAllBytesAsync(file, bytes);
             }
+
             using var p = Process.Start(new ProcessStartInfo(file, "-install -silent") { UseShellExecute = false, CreateNoWindow = true })!;
             await p.WaitForExitAsync();
             return p.ExitCode is 0 or 3010 ? null : $"PawnIO setup exit code {p.ExitCode}";
@@ -39,10 +42,6 @@ public static class PawnIoInstaller
         catch (Exception ex)
         {
             return ex.Message;
-        }
-        finally
-        {
-            try { File.Delete(file); } catch (IOException) { }
         }
     }
 }

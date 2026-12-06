@@ -47,10 +47,14 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: msi
-      - name: Anexar MSI ao release
+      - name: Anexar MSI ao release (sem sobrescrever um MSI já publicado)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
+          assets=$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' 2>/dev/null) \
             || gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "GeraFPS $GITHUB_REF_NAME" --generate-notes
-          gh release upload "$GITHUB_REF_NAME" *.msi --repo "$GITHUB_REPOSITORY" --clobber
+          if grep -q '\.msi$' <<<"$assets"; then
+            echo "Release já tem MSI; mantendo o existente."
+          else
+            gh release upload "$GITHUB_REF_NAME" *.msi --repo "$GITHUB_REPOSITORY"
+          fi

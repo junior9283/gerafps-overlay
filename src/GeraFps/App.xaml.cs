@@ -21,6 +21,7 @@ public partial class App : Application
     private SettingsWindow? _settingsWindow;
     private CancellationTokenSource? _loop;
     private (int Pid, string? Name) _target;
+    private string? _loopError;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -157,6 +158,7 @@ public partial class App : Application
                 + (PawnIoInstaller.IsInstalled() ? L.T("instalado", "installed") : L.T("não instalado", "not installed")),
         };
         if (_hardware.Error is { } err) lines.Add(L.T("Erro nos sensores: ", "Sensor error: ") + err);
+        if (_loopError is { } loopErr) lines.Add(L.T("Erro na última atualização: ", "Last update error: ") + loopErr);
         return string.Join(Environment.NewLine, lines);
     }
 
@@ -184,23 +186,36 @@ public partial class App : Application
         {
             do
             {
-                if (!_settings.OverlayVisible || _overlay is null) continue;
-                var s = _settings;
-                var hw = await Task.Run(() => _hardware.Read(s.NeedsCpu, s.NeedsGpu, s.Has(Metric.Ram)), ct);
-                // Com o foco no próprio GeraFPS (ex.: configurações abertas), continua medindo o último jogo.
-                var foreground = Native.ForegroundProcess();
-                if (foreground.Pid != Environment.ProcessId) _target = foreground;
-                var (pid, name) = _target;
-                var fps = s.NeedsFps ? _presents.GetStats(pid) : FrameStats.Empty;
-                _overlay.Render(OverlayFormatter.Build(s, hw, fps, name, DateTime.Now), fps);
+                if (!_settings.OverlayVisible || _overlay is not { } overlay) continue;
+                try
+                {
+                    await TickAsync(overlay, _settings, ct);
+                    _loopError = null;
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    _loopError = ex.Message; // pula este tick; o overlay continua vivo e o erro aparece em Configurações
+                }
             } while (await timer.WaitForNextTickAsync(ct));
         }
         catch (OperationCanceledException) { }
     }
 
+    private async Task TickAsync(OverlayWindow overlay, AppSettings s, CancellationToken ct)
+    {
+        var hw = await Task.Run(() => _hardware.Read(s.NeedsCpu, s.NeedsGpu, s.Has(Metric.Ram)), ct);
+        // Com o foco no próprio GeraFPS (ex.: configurações abertas), continua medindo o último jogo.
+        var foreground = Native.ForegroundProcess();
+        if (foreground.Pid != Environment.ProcessId) _target = foreground;
+        var (pid, name) = _target;
+        var fps = s.NeedsFps ? _presents.GetStats(pid) : FrameStats.Empty;
+        overlay.Render(OverlayFormatter.Build(s, hw, fps, name, DateTime.Now), fps);
+    }
+
     private void Notify(string text, WinForms.ToolTipIcon icon) => _tray?.ShowBalloonTip(5000, "GeraFPS", text, icon);
 
-    private static void OpenUrl(string url) => Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+    // Via explorer.exe o navegador abre sem herdar o privilégio de administrador do GeraFPS.
+    private static void OpenUrl(string url) => Process.Start(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"), url);
 
     protected override void OnExit(ExitEventArgs e)
     {
