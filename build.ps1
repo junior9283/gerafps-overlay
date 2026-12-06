@@ -1,6 +1,6 @@
 ﻿# Gera o instalador MSI: testes -> publish self-contained -> WiX.
-# Uso: .\build.ps1 [-Version 1.0.0]
-param([string]$Version = "1.0.0")
+# Uso: .\build.ps1 [-Version 1.1.0]
+param([string]$Version = "1.1.0")
 $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
 $publish = Join-Path $root "artifacts\publish"

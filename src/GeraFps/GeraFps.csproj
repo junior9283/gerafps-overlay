@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
@@ -12,7 +12,7 @@
     <RootNamespace>GeraFps</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
-    <Version>1.0.0</Version>
+    <Version>1.1.0</Version>
     <Product>GeraFPS Overlay</Product>
     <Description>Overlay leve de FPS, uso e temperatura para jogos</Description>
     <Copyright>MIT License</Copyright>
@@ -29,7 +29,7 @@
   </ItemGroup>
 
   <PropertyGroup>
-    <!-- O DPI por monitor no app.manifest é para o WPF; o WinForms só é usado no ícone da bandeja. -->
+    <!-- O DPI por monitor no app.manifest Ã© para o WPF; o WinForms sÃ³ Ã© usado no Ã­cone da bandeja. -->
     <NoWarn>$(NoWarn);WFO0003</NoWarn>
   </PropertyGroup>
 

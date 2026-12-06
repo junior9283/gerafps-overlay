@@ -12,6 +12,7 @@ public partial class App : Application
 
     private readonly HardwareMonitor _hardware = new();
     private readonly PresentMonitor _presents = new();
+    private readonly GpuActivity _gpuActivity = new();
     private Mutex? _mutex;
     private AppSettings _settings = new();
     private OverlayWindow? _overlay;
@@ -203,11 +204,13 @@ public partial class App : Application
 
     private async Task TickAsync(OverlayWindow overlay, AppSettings s, CancellationToken ct)
     {
-        var hw = await Task.Run(() => _hardware.Read(s.NeedsCpu, s.NeedsGpu, s.Has(Metric.Ram)), ct);
         // Com o foco no próprio GeraFPS (ex.: configurações abertas), continua medindo o último jogo.
         var foreground = Native.ForegroundProcess();
         if (foreground.Pid != Environment.ProcessId) _target = foreground;
         var (pid, name) = _target;
+        // Lê só a GPU que o jogo usa: em notebooks com duas GPUs, a dedicada não é acordada à toa.
+        var hw = await Task.Run(() => _hardware.Read(s.NeedsCpu, s.NeedsGpu, s.Has(Metric.Ram),
+            s.NeedsGpu ? _gpuActivity.AdapterFor(pid) : null), ct);
         var fps = s.NeedsFps ? _presents.GetStats(pid) : FrameStats.Empty;
         overlay.Render(OverlayFormatter.Build(s, hw, fps, name, DateTime.Now), fps);
     }
@@ -224,6 +227,7 @@ public partial class App : Application
         if (_tray is not null) _tray.Visible = false;
         _tray?.Dispose();
         _presents.Dispose();
+        _gpuActivity.Dispose();
         _hardware.Dispose();
         _mutex?.Dispose();
         base.OnExit(e);

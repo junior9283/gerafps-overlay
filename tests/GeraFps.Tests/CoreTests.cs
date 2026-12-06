@@ -176,6 +176,49 @@ public class SettingsTests
     }
 }
 
+public class GpuActivityTests
+{
+    [Theory]
+    [InlineData("pid_3764_luid_0x00000000_0x0000E604_phys_0_eng_0_engtype_3D", 0xE604L)]
+    [InlineData("pid_1_luid_0x00000001_0x40BC2FAA_phys_0_eng_5_engtype_Copy", 0x1_40BC2FAAL)]
+    public void Parses_luid(string instance, long expected) => Assert.Equal(expected, GpuActivity.ParseLuid(instance));
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("pid_1_engtype_3D")]
+    [InlineData("luid_0xZZ_0x12")]
+    public void Invalid_instance_has_no_luid(string instance) => Assert.Null(GpuActivity.ParseLuid(instance));
+
+    [Fact]
+    public void Picks_adapter_with_highest_total_usage()
+    {
+        // Jogo no notebook: pouco uso na Intel (janela) e muito na NVIDIA (renderização), somando motores.
+        var samples = new[]
+        {
+            ("pid_9_luid_0x00000000_0x0000E604_phys_0_eng_0_engtype_3D", 4.0),
+            ("pid_9_luid_0x00000000_0x40BC2FAA_phys_0_eng_0_engtype_3D", 61.0),
+            ("pid_9_luid_0x00000000_0x40BC2FAA_phys_0_eng_5_engtype_Copy", 3.0),
+            ("pid_9_luid_0x00000000_0x0000E604_phys_0_eng_1_engtype_VideoDecode", 9.0),
+        };
+        Assert.Equal(0x40BC2FAAL, GpuActivity.PickAdapter(samples));
+    }
+
+    [Fact]
+    public void Idle_process_still_maps_to_its_adapter() =>
+        Assert.Equal(0xE604L, GpuActivity.PickAdapter([("pid_9_luid_0x00000000_0x0000E604_phys_0_eng_0_engtype_3D", 0.0)]));
+
+    [Fact]
+    public void No_samples_means_unknown() => Assert.Null(GpuActivity.PickAdapter([]));
+
+    [Fact]
+    public void Pci_id_matches_device_path_format() =>
+        Assert.Contains(GpuActivity.PciId(0x10DE, 0x1F9D), @"PCI\VEN_10DE&DEV_1F9D&SUBSYS_12F41462&REV_A1\4&12B1CE72&0&0009");
+
+    [Fact]
+    public void Adapters_registry_read_gives_pci_ids() =>
+        Assert.All(GpuActivity.ReadAdapters().Values, id => Assert.Matches("^VEN_[0-9A-F]{4}&DEV_[0-9A-F]{4}$", id));
+}
+
 public class HotkeyTests
 {
     [Theory]
