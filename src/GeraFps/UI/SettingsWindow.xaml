@@ -3,127 +3,265 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:core="clr-namespace:GeraFps.Core"
         Title="{core:T Pt='GeraFPS — Configurações', En='GeraFPS — Settings'}"
-        Width="560" Height="720" MinWidth="480" MinHeight="500" WindowStartupLocation="CenterScreen"
-        Icon="/Assets/app.ico" Background="#FF1E1F24" Foreground="#FFE6E6E6" FontSize="13">
+        Width="940" Height="600" MinWidth="840" MinHeight="540" WindowStartupLocation="CenterScreen"
+        Icon="/Assets/app.ico" Background="{DynamicResource WindowBg}" Foreground="{DynamicResource Text}"
+        FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="13" UseLayoutRounding="True">
     <Window.Resources>
-        <Style TargetType="GroupBox">
-            <Setter Property="Margin" Value="0,0,0,10" />
-            <Setter Property="Padding" Value="8" />
-            <Setter Property="Foreground" Value="#FF7FD4FF" />
-            <Setter Property="BorderBrush" Value="#FF3A3C44" />
-        </Style>
-        <Style TargetType="TextBlock">
-            <Setter Property="Foreground" Value="#FFE6E6E6" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-            <Setter Property="Margin" Value="0,4,8,4" />
-        </Style>
-        <Style TargetType="CheckBox">
-            <Setter Property="Foreground" Value="#FFE6E6E6" />
-            <Setter Property="Margin" Value="0,4,14,4" />
-        </Style>
-        <Style TargetType="TextBox">
-            <Setter Property="Margin" Value="0,3" />
-            <Setter Property="Padding" Value="3,2" />
-        </Style>
-        <Style TargetType="ComboBox">
-            <Setter Property="Margin" Value="0,3" />
-        </Style>
-        <Style TargetType="Button">
-            <Setter Property="Padding" Value="14,5" />
-            <Setter Property="Margin" Value="6,0,0,0" />
-        </Style>
+        <ResourceDictionary Source="SettingsTheme.xaml" />
     </Window.Resources>
 
-    <DockPanel Margin="14">
-        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
-            <Button Content="{core:T Pt='Restaurar padrão', En='Reset to defaults'}" Click="OnReset" />
-            <Button Content="{core:T Pt='Aplicar', En='Apply'}" Click="OnApply" />
-            <Button Content="{core:T Pt='Salvar', En='Save'}" Click="OnSave" IsDefault="True" />
-            <Button Content="{core:T Pt='Fechar', En='Close'}" IsCancel="True" />
-        </StackPanel>
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="220" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
 
-        <ScrollViewer VerticalScrollBarVisibility="Auto">
-            <StackPanel>
-                <GroupBox Header="{core:T Pt='Métricas exibidas', En='Displayed metrics'}">
-                    <WrapPanel x:Name="MetricsPanel" />
-                </GroupBox>
-
-                <GroupBox Header="{core:T Pt='Posição', En='Position'}">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <Grid.RowDefinitions><RowDefinition /><RowDefinition /></Grid.RowDefinitions>
-                        <TextBlock Text="{core:T Pt='Canto', En='Corner'}" />
-                        <ComboBox x:Name="PositionBox" Grid.Column="1" />
-                        <TextBlock Grid.Column="2" Text="{core:T Pt='  Monitor', En='  Monitor'}" />
-                        <ComboBox x:Name="MonitorBox" Grid.Column="3" />
-                        <TextBlock Grid.Row="1" Text="{core:T Pt='Margem X', En='Offset X'}" />
-                        <TextBox x:Name="OffsetXBox" Grid.Row="1" Grid.Column="1" />
-                        <TextBlock Grid.Row="1" Grid.Column="2" Text="{core:T Pt='  Margem Y', En='  Offset Y'}" />
-                        <TextBox x:Name="OffsetYBox" Grid.Row="1" Grid.Column="3" />
-                    </Grid>
-                </GroupBox>
-
-                <GroupBox Header="{core:T Pt='Aparência', En='Appearance'}">
-                    <Grid>
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                        <Grid.RowDefinitions>
-                            <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
-                        </Grid.RowDefinitions>
-                        <TextBlock Text="{core:T Pt='Tamanho da fonte', En='Font size'}" />
-                        <Slider x:Name="FontSizeSlider" Grid.Column="1" Minimum="8" Maximum="48" TickFrequency="1"
-                                IsSnapToTickEnabled="True" AutoToolTipPlacement="TopLeft" VerticalAlignment="Center" />
-                        <TextBlock Grid.Row="1" Text="{core:T Pt='Opacidade do fundo', En='Background opacity'}" />
-                        <Slider x:Name="OpacitySlider" Grid.Row="1" Grid.Column="1" Minimum="0" Maximum="1"
-                                AutoToolTipPlacement="TopLeft" AutoToolTipPrecision="2" VerticalAlignment="Center" />
-                        <TextBlock Grid.Row="2" Text="{core:T Pt='Fonte', En='Font'}" />
-                        <ComboBox x:Name="FontBox" Grid.Row="2" Grid.Column="1" IsEditable="True" />
-                        <TextBlock Grid.Row="3" Text="{core:T Pt='Cores (rótulo / valor)', En='Colors (label / value)'}" />
-                        <StackPanel Grid.Row="3" Grid.Column="1" Orientation="Horizontal">
-                            <TextBox x:Name="LabelColorBox" Width="90" />
-                            <TextBox x:Name="ValueColorBox" Width="90" Margin="6,3" />
-                        </StackPanel>
-                        <TextBlock Grid.Row="4" Text="{core:T Pt='Cor do fundo', En='Background color'}" />
-                        <TextBox x:Name="BackgroundColorBox" Grid.Row="4" Grid.Column="1" Width="90" HorizontalAlignment="Left" />
-                        <WrapPanel Grid.Row="5" Grid.ColumnSpan="2">
-                            <CheckBox x:Name="HorizontalBox" Content="{core:T Pt='Layout em uma linha', En='Single-line layout'}" />
-                            <CheckBox x:Name="GraphBox" Content="{core:T Pt='Gráfico de FPS', En='FPS graph'}" />
-                        </WrapPanel>
-                    </Grid>
-                </GroupBox>
-
-                <GroupBox Header="{core:T Pt='Geral', En='General'}">
-                    <Grid>
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                        <Grid.RowDefinitions><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /></Grid.RowDefinitions>
-                        <TextBlock Text="{core:T Pt='Atualizar a cada', En='Update every'}" />
-                        <ComboBox x:Name="IntervalBox" Grid.Column="1" />
-                        <TextBlock Grid.Row="1" Text="{core:T Pt='Temp. alerta / crítica (°C)', En='Temp. warning / critical (°C)'}" />
-                        <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal">
-                            <TextBox x:Name="TempWarnBox" Width="60" />
-                            <TextBox x:Name="TempCritBox" Width="60" Margin="6,3" />
-                        </StackPanel>
-                        <TextBlock Grid.Row="2" Text="{core:T Pt='Atalho mostrar/ocultar', En='Show/hide hotkey'}" />
-                        <TextBox x:Name="HotkeyBox" Grid.Row="2" Grid.Column="1" IsReadOnly="True"
-                                 PreviewKeyDown="OnHotkeyKeyDown"
-                                 ToolTip="{core:T Pt='Clique e pressione a combinação de teclas', En='Click and press the key combination'}" />
-                        <CheckBox x:Name="StartupBox" Grid.Row="3" Grid.ColumnSpan="2"
-                                  Content="{core:T Pt='Iniciar com o Windows', En='Start with Windows'}" />
-                    </Grid>
-                </GroupBox>
-
-                <GroupBox Header="{core:T Pt='Sensores', En='Sensors'}">
-                    <StackPanel>
-                        <TextBlock x:Name="SensorStatus" TextWrapping="Wrap" />
-                        <Button x:Name="PawnIoButton" HorizontalAlignment="Left" Margin="0,4,0,0" Click="OnInstallPawnIo"
-                                Content="{core:T Pt='Instalar driver de temperatura da CPU (PawnIO)', En='Install CPU temperature driver (PawnIO)'}" />
-                        <TextBlock TextWrapping="Wrap" Opacity="0.7" Margin="0,8,0,0"
-                                   Text="{core:T Pt='Dica: o overlay aparece em jogos no modo janela ou tela cheia sem bordas (borderless). Em tela cheia exclusiva ele não pode ser desenhado por cima.', En='Tip: the overlay shows over games in windowed or borderless fullscreen mode. It cannot draw over exclusive fullscreen.'}" />
+        <!-- Menu lateral -->
+        <Border Background="{StaticResource SidebarBg}" BorderBrush="{StaticResource Line}" BorderThickness="0,0,1,0">
+            <DockPanel Margin="14,20,14,16">
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="8,0,0,26">
+                    <Image Source="/Assets/app.ico" Width="30" Height="30" />
+                    <StackPanel Margin="10,0,0,0">
+                        <TextBlock Text="GeraFPS" FontSize="16" FontWeight="SemiBold" />
+                        <TextBlock Text="Overlay" Style="{StaticResource Muted}" />
                     </StackPanel>
-                </GroupBox>
+                </StackPanel>
+                <TextBlock x:Name="VersionText" DockPanel.Dock="Bottom" Style="{StaticResource Muted}" Margin="8,0,0,0" />
+                <StackPanel>
+                    <RadioButton x:Name="NavMetrics" Style="{StaticResource NavItem}" Tag="&#xE9D2;"
+                                 Content="{core:T Pt='Métricas', En='Metrics'}" />
+                    <RadioButton x:Name="NavPosition" Style="{StaticResource NavItem}" Tag="&#xE7F4;"
+                                 Content="{core:T Pt='Posição', En='Position'}" />
+                    <RadioButton x:Name="NavLook" Style="{StaticResource NavItem}" Tag="&#xE790;"
+                                 Content="{core:T Pt='Aparência', En='Appearance'}" />
+                    <RadioButton x:Name="NavGeneral" Style="{StaticResource NavItem}" Tag="&#xE713;"
+                                 Content="{core:T Pt='Geral', En='General'}" />
+                    <RadioButton x:Name="NavSensors" Style="{StaticResource NavItem}" Tag="&#xE950;"
+                                 Content="{core:T Pt='Sensores', En='Sensors'}" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- Conteúdo -->
+        <DockPanel Grid.Column="1" Margin="28,22,16,18">
+            <StackPanel DockPanel.Dock="Top" Margin="0,0,12,18">
+                <TextBlock x:Name="PageTitle" FontSize="22" FontWeight="SemiBold" />
+                <TextBlock x:Name="PageSubtitle" Style="{StaticResource Muted}" FontSize="13" Margin="0,4,0,0" />
             </StackPanel>
-        </ScrollViewer>
-    </DockPanel>
+
+            <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="0,14,12,0" Margin="0,6,0,0">
+                <DockPanel>
+                    <Button Style="{StaticResource GhostButton}" Click="OnReset" Content="{core:T Pt='Restaurar padrão', En='Reset to defaults'}" />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Button Content="{core:T Pt='Fechar', En='Close'}" IsCancel="True" />
+                        <Button Content="{core:T Pt='Aplicar', En='Apply'}" Click="OnApply" />
+                        <Button Style="{StaticResource PrimaryButton}" Content="{core:T Pt='Salvar', En='Save'}" Click="OnSave" IsDefault="True" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <Grid>
+                <!-- Métricas -->
+                <ScrollViewer x:Name="PageMetrics" VerticalScrollBarVisibility="Auto">
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition /><ColumnDefinition /></Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel><TextBlock Style="{StaticResource CardTitle}" Text="FPS" /><StackPanel x:Name="FpsGroup" /></StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel><TextBlock Style="{StaticResource CardTitle}" Text="{core:T Pt='Memória', En='Memory'}" /><StackPanel x:Name="MemGroup" /></StackPanel>
+                            </Border>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1">
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel><TextBlock Style="{StaticResource CardTitle}" Text="CPU" /><StackPanel x:Name="CpuGroup" /></StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource CardTitle}" Text="Extras" />
+                                    <StackPanel x:Name="ExtraGroup" />
+                                    <CheckBox x:Name="GraphBox" Content="{core:T Pt='Gráfico de FPS', En='FPS graph'}" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                        <Border Grid.Column="2" Style="{StaticResource Card}" VerticalAlignment="Top">
+                            <StackPanel><TextBlock Style="{StaticResource CardTitle}" Text="GPU" /><StackPanel x:Name="GpuGroup" /></StackPanel>
+                        </Border>
+                    </Grid>
+                </ScrollViewer>
+
+                <!-- Posição -->
+                <ScrollViewer x:Name="PagePosition" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition /></Grid.ColumnDefinitions>
+                        <Border Style="{StaticResource Card}" VerticalAlignment="Top">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource CardTitle}" Text="{core:T Pt='Canto da tela', En='Screen corner'}" />
+                                <TextBlock Style="{StaticResource Muted}" Text="{core:T Pt='Clique no canto onde o overlay deve aparecer.', En='Click the corner where the overlay should appear.'}" />
+                                <StackPanel HorizontalAlignment="Center" Margin="0,18,0,4">
+                                    <Border Width="250" Height="150" CornerRadius="8" Background="{StaticResource ScreenBg}" BorderBrush="{StaticResource LineStrong}" BorderThickness="2">
+                                        <Grid>
+                                            <RadioButton x:Name="CornerTL" Style="{StaticResource CornerButton}" Tag="{x:Static core:OverlayPosition.TopLeft}" HorizontalAlignment="Left" VerticalAlignment="Top" />
+                                            <RadioButton x:Name="CornerTR" Style="{StaticResource CornerButton}" Tag="{x:Static core:OverlayPosition.TopRight}" HorizontalAlignment="Right" VerticalAlignment="Top" />
+                                            <RadioButton x:Name="CornerBL" Style="{StaticResource CornerButton}" Tag="{x:Static core:OverlayPosition.BottomLeft}" HorizontalAlignment="Left" VerticalAlignment="Bottom" />
+                                            <RadioButton x:Name="CornerBR" Style="{StaticResource CornerButton}" Tag="{x:Static core:OverlayPosition.BottomRight}" HorizontalAlignment="Right" VerticalAlignment="Bottom" />
+                                        </Grid>
+                                    </Border>
+                                    <Border Width="60" Height="14" Background="{StaticResource LineStrong}" />
+                                    <Border Width="110" Height="5" CornerRadius="2" Background="{StaticResource LineStrong}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                        <Border Grid.Column="1" Style="{StaticResource Card}" VerticalAlignment="Top">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource CardTitle}" Text="{core:T Pt='Monitor e margens', En='Monitor and offsets'}" />
+                                <TextBlock Style="{StaticResource FieldLabel}" Text="Monitor" Margin="0,0,0,5" />
+                                <ComboBox x:Name="MonitorBox" />
+                                <Grid Margin="0,4,0,0">
+                                    <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="12" /><ColumnDefinition /></Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource FieldLabel}" Text="{core:T Pt='Margem horizontal (px)', En='Horizontal offset (px)'}" />
+                                        <TextBox x:Name="OffsetXBox" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Style="{StaticResource FieldLabel}" Text="{core:T Pt='Margem vertical (px)', En='Vertical offset (px)'}" />
+                                        <TextBox x:Name="OffsetYBox" />
+                                    </StackPanel>
+                                </Grid>
+                                <TextBlock Style="{StaticResource Muted}" Margin="0,12,0,0"
+                                           Text="{core:T Pt='Distância entre o overlay e a borda da tela.', En='Distance between the overlay and the screen edge.'}" />
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                </ScrollViewer>
+
+                <!-- Aparência -->
+                <ScrollViewer x:Name="PageLook" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition /></Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource CardTitle}" Text="{core:T Pt='Texto', En='Text'}" />
+                                    <TextBlock Style="{StaticResource FieldLabel}" Text="{core:T Pt='Fonte', En='Font'}" Margin="0,0,0,5" />
+                                    <ComboBox x:Name="FontBox" IsEditable="True" />
+                                    <DockPanel Margin="0,10,0,5">
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding Value, ElementName=FontSizeSlider, StringFormat={}{0:0} pt}" FontSize="12" />
+                                        <TextBlock Style="{StaticResource FieldLabel}" Margin="0" Text="{core:T Pt='Tamanho', En='Size'}" />
+                                    </DockPanel>
+                                    <Slider x:Name="FontSizeSlider" Minimum="8" Maximum="48" TickFrequency="1" IsSnapToTickEnabled="True" />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource CardTitle}" Text="Layout" />
+                                    <CheckBox x:Name="HorizontalBox" Content="{core:T Pt='Tudo em uma linha', En='Single line'}" />
+                                    <TextBlock Style="{StaticResource Muted}" Margin="0,4,0,0"
+                                               Text="{core:T Pt='Bom para o topo da tela; desligado, cada grupo fica numa linha.', En='Good for the top of the screen; off, each group gets its own line.'}" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                        <Border Grid.Column="1" Style="{StaticResource Card}" VerticalAlignment="Top">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource CardTitle}" Text="{core:T Pt='Cores', En='Colors'}" />
+                                <TextBlock Style="{StaticResource FieldLabel}" Margin="0,0,0,5" Text="{core:T Pt='Rótulos (FPS, CPU, GPU…)', En='Labels (FPS, CPU, GPU…)'}" />
+                                <DockPanel>
+                                    <Border Style="{StaticResource ColorSwatch}" Background="{Binding Text, ElementName=LabelColorBox}" />
+                                    <TextBox x:Name="LabelColorBox" />
+                                </DockPanel>
+                                <TextBlock Style="{StaticResource FieldLabel}" Text="{core:T Pt='Valores', En='Values'}" />
+                                <DockPanel>
+                                    <Border Style="{StaticResource ColorSwatch}" Background="{Binding Text, ElementName=ValueColorBox}" />
+                                    <TextBox x:Name="ValueColorBox" />
+                                </DockPanel>
+                                <TextBlock Style="{StaticResource FieldLabel}" Text="{core:T Pt='Fundo', En='Background'}" />
+                                <DockPanel>
+                                    <Border Style="{StaticResource ColorSwatch}" Background="{Binding Text, ElementName=BackgroundColorBox}" />
+                                    <TextBox x:Name="BackgroundColorBox" />
+                                </DockPanel>
+                                <DockPanel Margin="0,10,0,5">
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding Value, ElementName=OpacitySlider, StringFormat={}{0:P0}}" FontSize="12" />
+                                    <TextBlock Style="{StaticResource FieldLabel}" Margin="0" Text="{core:T Pt='Opacidade do fundo', En='Background opacity'}" />
+                                </DockPanel>
+                                <Slider x:Name="OpacitySlider" Minimum="0" Maximum="1" />
+                                <TextBlock Style="{StaticResource Muted}" Margin="0,10,0,0" Text="{core:T Pt='Cores no formato #RRGGBB.', En='Colors in #RRGGBB format.'}" />
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                </ScrollViewer>
+
+                <!-- Geral -->
+                <ScrollViewer x:Name="PageGeneral" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition /></Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource CardTitle}" Text="{core:T Pt='Atualização', En='Refresh'}" />
+                                    <ComboBox x:Name="IntervalBox" />
+                                    <TextBlock Style="{StaticResource Muted}" Margin="0,8,0,0"
+                                               Text="{core:T Pt='1 s é o melhor equilíbrio; intervalos menores usam mais CPU.', En='1 s is the best balance; shorter intervals use more CPU.'}" />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource CardTitle}" Text="{core:T Pt='Atalho', En='Hotkey'}" />
+                                    <TextBox x:Name="HotkeyBox" IsReadOnly="True" PreviewKeyDown="OnHotkeyKeyDown" Cursor="Hand" />
+                                    <TextBlock Style="{StaticResource Muted}" Margin="0,8,0,0"
+                                               Text="{core:T Pt='Clique no campo e pressione a combinação para mostrar/ocultar o overlay.', En='Click the field and press the combination to show/hide the overlay.'}" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1">
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource CardTitle}" Text="{core:T Pt='Alertas de temperatura', En='Temperature alerts'}" />
+                                    <Grid>
+                                        <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="12" /><ColumnDefinition /></Grid.ColumnDefinitions>
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource FieldLabel}" Margin="0,0,0,5" Text="{core:T Pt='Alerta (°C) — amarelo', En='Warning (°C) — yellow'}" />
+                                            <TextBox x:Name="TempWarnBox" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2">
+                                            <TextBlock Style="{StaticResource FieldLabel}" Margin="0,0,0,5" Text="{core:T Pt='Crítica (°C) — vermelho', En='Critical (°C) — red'}" />
+                                            <TextBox x:Name="TempCritBox" />
+                                        </StackPanel>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource CardTitle}" Text="{core:T Pt='Inicialização', En='Startup'}" />
+                                    <CheckBox x:Name="StartupBox" Content="{core:T Pt='Iniciar com o Windows', En='Start with Windows'}" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </Grid>
+                </ScrollViewer>
+
+                <!-- Sensores -->
+                <ScrollViewer x:Name="PageSensors" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="3*" /><ColumnDefinition Width="2*" /></Grid.ColumnDefinitions>
+                        <Border Style="{StaticResource Card}" VerticalAlignment="Top">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource CardTitle}" Text="Status" />
+                                <TextBlock x:Name="SensorStatus" TextWrapping="Wrap" LineHeight="22" />
+                                <Button x:Name="PawnIoButton" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Left" Margin="0,14,0,0"
+                                        Click="OnInstallPawnIo" Content="{core:T Pt='Instalar driver de temperatura da CPU (PawnIO)', En='Install CPU temperature driver (PawnIO)'}" />
+                            </StackPanel>
+                        </Border>
+                        <Border Grid.Column="1" Style="{StaticResource Card}" VerticalAlignment="Top">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource CardTitle}" Text="{core:T Pt='Dica', En='Tip'}" />
+                                <TextBlock Style="{StaticResource Muted}" FontSize="13"
+                                           Text="{core:T Pt='O overlay aparece em jogos no modo janela ou tela cheia sem bordas (borderless). Em tela cheia exclusiva ele não pode ser desenhado por cima.', En='The overlay shows over games in windowed or borderless fullscreen mode. It cannot draw over exclusive fullscreen.'}" />
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                </ScrollViewer>
+            </Grid>
+        </DockPanel>
+    </Grid>
 </Window>

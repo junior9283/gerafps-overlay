@@ -35,6 +35,18 @@ internal static partial class Native
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool UnregisterHotKey(IntPtr hWnd, int id);
 
+    /// <summary>Barra de título escura no Windows 10 20H1+ e 11 (ignorado nos anteriores).</summary>
+    public static void UseDarkTitleBar(IntPtr hwnd)
+    {
+        int on = 1;
+        DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, ref on, sizeof(int));
+    }
+
+    private const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
+
+    [LibraryImport("dwmapi.dll")]
+    private static partial int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
+
     private static (int Pid, string? Name) _lastForeground;
 
     /// <summary>PID e nome do processo dono da janela em primeiro plano (nome resolvido só quando o PID muda).</summary>

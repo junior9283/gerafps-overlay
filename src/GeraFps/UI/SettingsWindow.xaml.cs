@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Interop;
 using GeraFps.Core;
 using WinForms = System.Windows.Forms;
 
@@ -15,6 +16,8 @@ public partial class SettingsWindow : Window
     private readonly Func<Task<string?>> _installPawnIo;
     // Base da edição: preserva campos que esta janela não edita (ex.: OverlayVisible, cores de alerta).
     private AppSettings _edited = new();
+    private readonly RadioButton[] _corners;
+    private readonly Dictionary<RadioButton, (FrameworkElement Page, string Title, string Subtitle)> _pages;
 
     /// <summary>Disparado ao aplicar/salvar com uma cópia das configurações editadas.</summary>
     public event Action<AppSettings>? Applied;
@@ -25,29 +28,39 @@ public partial class SettingsWindow : Window
         _sensorStatus = sensorStatus;
         _installPawnIo = installPawnIo;
 
-        foreach (var (metric, name) in AppSettings.MetricNames)
+        _corners = [CornerTL, CornerTR, CornerBL, CornerBR]; // cada um com o OverlayPosition no Tag
+        var groups = new Dictionary<MetricGroup, Panel>
         {
-            var box = new CheckBox { Content = name, Width = 150 };
-            _metricBoxes[metric] = box;
-            MetricsPanel.Children.Add(box);
-        }
-        PositionBox.ItemsSource = new[]
-        {
-            L.T("Superior esquerdo", "Top left"), L.T("Superior direito", "Top right"),
-            L.T("Inferior esquerdo", "Bottom left"), L.T("Inferior direito", "Bottom right"),
+            [MetricGroup.Fps] = FpsGroup, [MetricGroup.Cpu] = CpuGroup, [MetricGroup.Gpu] = GpuGroup,
+            [MetricGroup.Memory] = MemGroup, [MetricGroup.Extras] = ExtraGroup,
         };
+        foreach (var (metric, name) in AppSettings.MetricNames)
+            groups[AppSettings.GroupOf(metric)].Children.Add(_metricBoxes[metric] = new CheckBox { Content = name });
+
+        _pages = new()
+        {
+            [NavMetrics] = (PageMetrics, L.T("Métricas", "Metrics"), L.T("Escolha o que aparece no overlay.", "Choose what the overlay shows.")),
+            [NavPosition] = (PagePosition, L.T("Posição", "Position"), L.T("Onde o overlay aparece na tela.", "Where the overlay appears on screen.")),
+            [NavLook] = (PageLook, L.T("Aparência", "Appearance"), L.T("Fonte, cores e formato do overlay.", "Overlay font, colors and shape.")),
+            [NavGeneral] = (PageGeneral, L.T("Geral", "General"), L.T("Atualização, alertas, atalho e inicialização.", "Refresh, alerts, hotkey and startup.")),
+            [NavSensors] = (PageSensors, L.T("Sensores", "Sensors"), L.T("O que foi detectado neste PC.", "What was detected on this PC.")),
+        };
+        foreach (var nav in _pages.Keys) nav.Checked += (_, _) => ShowPage(nav);
+
+        VersionText.Text = L.T("Versão ", "Version ") + typeof(SettingsWindow).Assembly.GetName().Version?.ToString(3);
+        SourceInitialized += (_, _) => Native.UseDarkTitleBar(new WindowInteropHelper(this).Handle);
         MonitorBox.ItemsSource = WinForms.Screen.AllScreens
             .Select((s, i) => $"{i + 1}: {s.Bounds.Width}x{s.Bounds.Height}{(s.Primary ? L.T(" (principal)", " (primary)") : "")}").ToList();
         IntervalBox.ItemsSource = Intervals.Select(ms => ms >= 1000 ? $"{ms / 1000} s" : $"{ms} ms").ToList();
         FontBox.ItemsSource = Fonts;
         Load(current);
-        RefreshSensors();
+        ShowPage(NavMetrics);
     }
 
     private void Load(AppSettings s)
     {
         foreach (var (metric, box) in _metricBoxes) box.IsChecked = s.Has(metric);
-        PositionBox.SelectedIndex = (int)s.Position;
+        (_corners.FirstOrDefault(c => (OverlayPosition)c.Tag == s.Position) ?? CornerTL).IsChecked = true;
         MonitorBox.SelectedIndex = Math.Min(s.Monitor, MonitorBox.Items.Count - 1);
         OffsetXBox.Text = s.OffsetX.ToString();
         OffsetYBox.Text = s.OffsetY.ToString();
@@ -72,7 +85,7 @@ public partial class SettingsWindow : Window
     {
         var s = _edited.Clone();
         s.Metrics = _metricBoxes.Where(kv => kv.Value.IsChecked == true).Select(kv => kv.Key).ToHashSet();
-        s.Position = (OverlayPosition)Math.Max(0, PositionBox.SelectedIndex);
+        s.Position = (OverlayPosition)(_corners.FirstOrDefault(c => c.IsChecked == true) ?? CornerTL).Tag;
         s.Monitor = Math.Max(0, MonitorBox.SelectedIndex);
         s.OffsetX = ParseInt(OffsetXBox.Text, s.OffsetX);
         s.OffsetY = ParseInt(OffsetYBox.Text, s.OffsetY);
@@ -135,5 +148,15 @@ public partial class SettingsWindow : Window
         bool installed = PawnIoInstaller.IsInstalled();
         PawnIoButton.Visibility = installed ? Visibility.Collapsed : Visibility.Visible;
         PawnIoButton.IsEnabled = true;
+    }
+
+    private void ShowPage(RadioButton nav)
+    {
+        nav.IsChecked = true;
+        var (page, title, subtitle) = _pages[nav];
+        foreach (var (p, _, _) in _pages.Values) p.Visibility = p == page ? Visibility.Visible : Visibility.Collapsed;
+        PageTitle.Text = title;
+        PageSubtitle.Text = subtitle;
+        if (page == PageSensors) RefreshSensors(); // consulta só quando a página é aberta
     }
 }

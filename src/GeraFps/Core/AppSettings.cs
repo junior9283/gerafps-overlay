@@ -5,6 +5,9 @@ namespace GeraFps.Core;
 
 public enum OverlayPosition { TopLeft, TopRight, BottomLeft, BottomRight }
 
+/// <summary>Cartão em que cada métrica aparece nas configurações.</summary>
+public enum MetricGroup { Fps, Cpu, Gpu, Memory, Extras }
+
 public enum Metric
 {
     Fps, Low1, FrameTime,
@@ -26,6 +29,15 @@ public sealed class AppSettings
         [Metric.GpuHotSpot] = L.T("Hot spot da GPU", "GPU hot spot"), [Metric.GpuClock] = L.T("Clock da GPU", "GPU clock"),
         [Metric.GpuPower] = L.T("Consumo da GPU", "GPU power"), [Metric.Vram] = "VRAM", [Metric.Ram] = "RAM",
         [Metric.ProcessName] = L.T("Nome do jogo", "Game name"), [Metric.Clock] = L.T("Relógio", "Clock"),
+    };
+
+    public static MetricGroup GroupOf(Metric m) => m switch
+    {
+        Metric.Fps or Metric.Low1 or Metric.FrameTime => MetricGroup.Fps,
+        Metric.CpuName or Metric.CpuLoad or Metric.CpuTemp or Metric.CpuClock or Metric.CpuPower => MetricGroup.Cpu,
+        Metric.GpuName or Metric.GpuLoad or Metric.GpuTemp or Metric.GpuHotSpot or Metric.GpuClock or Metric.GpuPower => MetricGroup.Gpu,
+        Metric.Vram or Metric.Ram => MetricGroup.Memory,
+        _ => MetricGroup.Extras,
     };
 
     public const string DefaultFont = "Consolas";

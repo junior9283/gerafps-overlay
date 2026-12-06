@@ -123,6 +123,11 @@ public class OverlayFormatterTests
     }
 
     [Fact]
+    public void Only_game_name_and_clock_fall_into_extras() =>
+        Assert.Equal([Metric.ProcessName, Metric.Clock],
+            Enum.GetValues<Metric>().Where(m => AppSettings.GroupOf(m) == MetricGroup.Extras));
+
+    [Fact]
     public void Unknown_hardware_name_shows_placeholder() =>
         Assert.Equal("--", OverlayFormatter.Build(new AppSettings { Metrics = [Metric.GpuName] },
             HardwareSnapshot.Empty, FrameStats.Empty, null, DateTime.Now, PtBr)[0].Values[0].Text);
@@ -321,5 +326,35 @@ public class HotkeyTests
         Assert.Equal(2, (int)ModifierKeys.Control);
         Assert.Equal(4, (int)ModifierKeys.Shift);
         Assert.Equal(8, (int)ModifierKeys.Windows);
+    }
+}
+
+public class SettingsThemeTests
+{
+    /// <summary>Regressão: chave duplicada no tema derrubava o app ao abrir as configurações.</summary>
+    [Fact]
+    public void Settings_theme_loads_without_duplicate_keys()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "GeraFps.slnx"))) dir = dir.Parent;
+        var path = Path.Combine(dir!.FullName, "src", "GeraFps", "UI", "SettingsTheme.xaml");
+        Exception? error = null;
+        int count = 0;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                using var stream = File.OpenRead(path);
+                var dict = (System.Windows.ResourceDictionary)System.Windows.Markup.XamlReader.Load(stream);
+                count = dict.Count;
+                foreach (var key in dict.Keys) _ = dict[key]; // força a criação dos recursos adiados
+            }
+            catch (Exception ex) { error = ex; }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+        Assert.Null(error);
+        Assert.True(count > 10);
     }
 }

@@ -153,6 +153,7 @@ public partial class App : Application
     {
         var lines = new List<string>
         {
+            "CPU: " + (_hardware.CpuName ?? L.T("não detectada (ou ainda carregando)", "not detected (or still loading)")),
             "GPU: " + (_hardware.GpuName ?? L.T("não detectada (ou ainda carregando)", "not detected (or still loading)")),
             L.T("Contador de FPS (ETW): ", "FPS counter (ETW): ") + (_presents.Error ?? "OK"),
             L.T("Driver de temperatura da CPU (PawnIO): ", "CPU temperature driver (PawnIO): ")
