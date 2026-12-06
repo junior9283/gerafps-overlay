@@ -1,0 +1,250 @@
+using System.Globalization;
+using System.Windows.Input;
+using GeraFps.Core;
+
+namespace GeraFps.Tests;
+
+public class FrameStatsTests
+{
+    private static double[] Frames(int count, double intervalMs, double start = 0) =>
+        Enumerable.Range(0, count).Select(i => start + i * intervalMs).ToArray();
+
+    [Fact]
+    public void Steady_60fps()
+    {
+        var s = FrameStats.Compute(Frames(600, 1000.0 / 60));
+        Assert.Equal(60, s.Fps, 1);
+        Assert.Equal(16.67, s.FrameTimeMs, 2);
+        Assert.Equal(60, s.Low1Fps, 1);
+    }
+
+    [Fact]
+    public void Fps_uses_only_last_window_but_low1_uses_whole_buffer()
+    {
+        // 5 s a 30 fps seguidos de 1 s a 120 fps: FPS atual reflete 120, 1% low reflete os frames lentos.
+        var slow = Frames(150, 1000.0 / 30);
+        double[] ts = [.. slow, .. Frames(120, 1000.0 / 120, slow[^1] + 1000.0 / 120)];
+        var s = FrameStats.Compute(ts);
+        Assert.InRange(s.Fps, 115, 125);
+        Assert.Equal(30, s.Low1Fps, 1);
+    }
+
+    [Fact]
+    public void Low1_respects_its_window()
+    {
+        // Um travamento de 500 ms 20 s atrás não deve contar numa janela de 10 s.
+        var ts = Frames(3000, 10);
+        for (int i = 1; i < ts.Length; i++) if (i >= 10) ts[i] += 490;
+        var s = FrameStats.Compute(ts, lowWindowMs: 10_000);
+        Assert.Equal(100, s.Low1Fps, 1);
+    }
+
+    [Fact]
+    public void Single_stutter_drags_low1()
+    {
+        var ts = Frames(300, 10); // 100 fps
+        for (int i = 150; i < ts.Length; i++) ts[i] += 90; // um frame de 100 ms
+        var s = FrameStats.Compute(ts);
+        Assert.Equal(1000.0 / ((100 + 10) / 2.0), s.Low1Fps, 1); // pior 1% de 299 intervalos = 2 → (100+10)/2
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void Too_few_frames_is_empty(int count) =>
+        Assert.False(FrameStats.Compute(Frames(count, 10)).HasData);
+
+    [Fact]
+    public void Duplicate_timestamps_do_not_divide_by_zero() =>
+        Assert.False(FrameStats.Compute([5.0, 5.0]).HasData);
+}
+
+public class OverlayFormatterTests
+{
+    private static readonly CultureInfo PtBr = new("pt-BR");
+
+    private static readonly HardwareSnapshot Hw = new()
+    {
+        CpuLoad = 45.4f, CpuTemp = 80, CpuClockMhz = 3200, CpuPower = 35,
+        GpuLoad = 97, GpuTemp = 92, GpuHotSpot = 70, GpuClockMhz = 1590, GpuPower = 50,
+        VramUsedMb = 2048, VramTotalMb = 4096, RamUsedGb = 12.34f, RamTotalGb = 15.8f,
+    };
+
+    [Fact]
+    public void Default_metrics_rows_and_severity()
+    {
+        var rows = OverlayFormatter.Build(new AppSettings(), Hw, new FrameStats(144.4, 6.93, 98.2), "game", DateTime.Now, PtBr);
+
+        Assert.Equal(["FPS", "CPU", "GPU", "VRAM", "RAM"], rows.Select(r => r.Label));
+        Assert.Equal(["144", "1% 98", "6,9 ms"], rows[0].Values.Select(v => v.Text));
+        Assert.Equal(new OverlayValue("80°C", Severity.Warn), rows[1].Values[1]);
+        Assert.Equal(new OverlayValue("92°C", Severity.Crit), rows[2].Values[1]);
+        Assert.Equal("2,0/4,0 GB", rows[3].Values[0].Text);
+        Assert.Equal("12,3/15,8 GB", rows[4].Values[0].Text);
+    }
+
+    [Fact]
+    public void Missing_data_shows_dashes_and_hidden_metrics_are_skipped()
+    {
+        var s = new AppSettings { Metrics = [Metric.Fps, Metric.CpuTemp, Metric.Ram] };
+        var rows = OverlayFormatter.Build(s, HardwareSnapshot.Empty, FrameStats.Empty, null, DateTime.Now, PtBr);
+
+        Assert.Equal(["FPS", "CPU", "RAM"], rows.Select(r => r.Label));
+        Assert.All(rows, r => Assert.Equal("--", r.Values.Single().Text));
+    }
+
+    [Fact]
+    public void NaN_sensor_shows_dashes() =>
+        Assert.Equal("--", OverlayFormatter.Build(new AppSettings { Metrics = [Metric.GpuLoad] },
+            new HardwareSnapshot { GpuLoad = float.NaN }, FrameStats.Empty, null, DateTime.Now, PtBr)[0].Values[0].Text);
+
+    [Fact]
+    public void Optional_metrics_format()
+    {
+        var s = new AppSettings { Metrics = [Metric.CpuClock, Metric.GpuHotSpot, Metric.ProcessName, Metric.Clock] };
+        var rows = OverlayFormatter.Build(s, Hw, FrameStats.Empty, "cs2", new DateTime(2026, 1, 1, 9, 5, 0), PtBr);
+
+        Assert.Equal(["cs2", "3,2 GHz", "HS 70°C", "09:05"], rows.Select(r => r.Values[0].Text));
+    }
+}
+
+public sealed class TempFile : IDisposable
+{
+    public string Path { get; } = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"gerafps_test_{Guid.NewGuid():N}.json");
+
+    public void Dispose() => File.Delete(Path);
+}
+
+public class SettingsTests
+{
+    [Fact]
+    public void Roundtrip_preserves_values()
+    {
+        using var f = new TempFile();
+        SettingsStore.Save(new AppSettings { Position = OverlayPosition.BottomRight, FontSize = 20, Metrics = [Metric.Fps, Metric.Vram] }, f.Path);
+        var loaded = SettingsStore.Load(f.Path);
+        Assert.Equal(OverlayPosition.BottomRight, loaded.Position);
+        Assert.Equal(20, loaded.FontSize);
+        Assert.Equal([Metric.Fps, Metric.Vram], loaded.Metrics.Order());
+        Assert.Contains("\"BottomRight\"", File.ReadAllText(f.Path));
+        Assert.DoesNotContain("NeedsFps", File.ReadAllText(f.Path));
+    }
+
+    [Theory]
+    [InlineData("{ not json")]
+    [InlineData("null")]
+    public void Corrupt_file_falls_back_to_defaults(string content)
+    {
+        using var f = new TempFile();
+        File.WriteAllText(f.Path, content);
+        Assert.Equal(new AppSettings().Metrics, SettingsStore.Load(f.Path).Metrics);
+    }
+
+    [Fact]
+    public void Missing_file_falls_back_to_defaults() =>
+        Assert.Equal(AppSettings.DefaultIntervalMs, SettingsStore.Load(new TempFile().Path).UpdateIntervalMs);
+
+    [Fact]
+    public void Normalize_clamps_out_of_range_values()
+    {
+        var s = SettingsStore.Deserialize("""{"FontSize":500,"BackgroundOpacity":-3,"UpdateIntervalMs":1,"TempWarn":90,"TempCrit":10,"Metrics":null,"Hotkey":""}""");
+        Assert.Equal(AppSettings.MaxFontSize, s.FontSize);
+        Assert.Equal(0, s.BackgroundOpacity);
+        Assert.Equal(250, s.UpdateIntervalMs);
+        Assert.Equal(90, s.TempCrit);
+        Assert.NotNull(s.Metrics);
+        Assert.Equal(AppSettings.DefaultHotkey, s.Hotkey);
+    }
+
+    [Theory]
+    [InlineData("#12AB9f", "#12AB9f")]
+    [InlineData(" #80FFFFFF ", "#80FFFFFF")]
+    [InlineData("red", "#7FD4FF")]
+    [InlineData("#GGGGGG", "#7FD4FF")]
+    [InlineData("", "#7FD4FF")]
+    [InlineData("<script>", "#7FD4FF")]
+    public void Normalize_validates_colors(string input, string expected) =>
+        Assert.Equal(expected, new AppSettings { LabelColor = input }.Normalize().LabelColor);
+
+    [Fact]
+    public void Needs_flags_follow_metrics()
+    {
+        var s = new AppSettings { Metrics = [Metric.Vram] };
+        Assert.True(s.NeedsGpu);
+        Assert.False(s.NeedsCpu);
+        Assert.False(s.NeedsFps);
+    }
+}
+
+public class HotkeyTests
+{
+    [Theory]
+    [InlineData("Ctrl+Shift+F12", ModifierKeys.Control | ModifierKeys.Shift, Key.F12)]
+    [InlineData("alt + o", ModifierKeys.Alt, Key.O)]
+    [InlineData("Win+Alt+P", ModifierKeys.Windows | ModifierKeys.Alt, Key.P)]
+    [InlineData("F10", ModifierKeys.None, Key.F10)]
+    public void Parses_valid(string text, ModifierKeys mods, Key key)
+    {
+        Assert.True(Hotkey.TryParse(text, out var m, out var k));
+        Assert.Equal(mods, m);
+        Assert.Equal(key, k);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("Ctrl+Shift")]
+    [InlineData("Ctrl+F1+F2")]
+    [InlineData("Ctrl+NaoExiste")]
+    [InlineData("Ctrl+5")]
+    public void Rejects_invalid(string text) => Assert.False(Hotkey.TryParse(text, out _, out _));
+
+    [Fact]
+    public void Format_roundtrips_with_parse()
+    {
+        var text = Hotkey.Format(ModifierKeys.Control | ModifierKeys.Alt, Key.F9);
+        Assert.True(Hotkey.TryParse(text, out var mods, out var key));
+        Assert.Equal(ModifierKeys.Control | ModifierKeys.Alt, mods);
+        Assert.Equal(Key.F9, key);
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool IsWindowVisible(IntPtr hWnd);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern IntPtr GetAncestor(IntPtr hWnd, uint flags);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern IntPtr GetDesktopWindow();
+
+    /// <summary>Regressão: a janela do atalho era de topo e roubava o foco do jogo ao iniciar o app.</summary>
+    [Fact]
+    public void Hotkey_window_is_message_only_and_invisible()
+    {
+        bool visible = true;
+        IntPtr parent = IntPtr.Zero;
+        nint exStyle = 0;
+        var t = new Thread(() =>
+        {
+            using var hk = new Hotkey();
+            visible = IsWindowVisible(hk.Handle);
+            parent = GetAncestor(hk.Handle, 1); // GA_PARENT
+            exStyle = Native.GetWindowLongPtr(hk.Handle, Native.GWL_EXSTYLE);
+        });
+        t.SetApartmentState(ApartmentState.STA);
+        t.Start();
+        t.Join();
+        Assert.False(visible);
+        Assert.NotEqual(GetDesktopWindow(), parent); // janela de topo teria a área de trabalho como pai
+        Assert.NotEqual(0, exStyle & Native.WS_EX_NOACTIVATE);
+    }
+
+    [Fact]
+    public void Modifier_values_match_RegisterHotKey_flags()
+    {
+        // MOD_ALT=1, MOD_CONTROL=2, MOD_SHIFT=4, MOD_WIN=8
+        Assert.Equal(1, (int)ModifierKeys.Alt);
+        Assert.Equal(2, (int)ModifierKeys.Control);
+        Assert.Equal(4, (int)ModifierKeys.Shift);
+        Assert.Equal(8, (int)ModifierKeys.Windows);
+    }
+}

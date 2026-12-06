@@ -1,0 +1,134 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace GeraFps.Core;
+
+public enum OverlayPosition { TopLeft, TopRight, BottomLeft, BottomRight }
+
+public enum Metric
+{
+    Fps, Low1, FrameTime,
+    CpuLoad, CpuTemp, CpuClock, CpuPower,
+    GpuLoad, GpuTemp, GpuHotSpot, GpuClock, GpuPower,
+    Vram, Ram, ProcessName, Clock
+}
+
+public sealed class AppSettings
+{
+    public static readonly IReadOnlyDictionary<Metric, string> MetricNames = new Dictionary<Metric, string>
+    {
+        [Metric.Fps] = "FPS", [Metric.Low1] = "1% low", [Metric.FrameTime] = "Frametime",
+        [Metric.CpuLoad] = L.T("Uso da CPU", "CPU usage"), [Metric.CpuTemp] = L.T("Temp. da CPU", "CPU temp"),
+        [Metric.CpuClock] = L.T("Clock da CPU", "CPU clock"), [Metric.CpuPower] = L.T("Consumo da CPU", "CPU power"),
+        [Metric.GpuLoad] = L.T("Uso da GPU", "GPU usage"), [Metric.GpuTemp] = L.T("Temp. da GPU", "GPU temp"),
+        [Metric.GpuHotSpot] = L.T("Hot spot da GPU", "GPU hot spot"), [Metric.GpuClock] = L.T("Clock da GPU", "GPU clock"),
+        [Metric.GpuPower] = L.T("Consumo da GPU", "GPU power"), [Metric.Vram] = "VRAM", [Metric.Ram] = "RAM",
+        [Metric.ProcessName] = L.T("Nome do jogo", "Game name"), [Metric.Clock] = L.T("Relógio", "Clock"),
+    };
+
+    public const string DefaultFont = "Consolas";
+    public const string DefaultHotkey = "Ctrl+Shift+F12";
+    public const int DefaultIntervalMs = 1000;
+    public const double MinFontSize = 8, MaxFontSize = 48;
+    private static readonly AppSettings Defaults = new();
+    private static readonly Metric[] FpsMetrics = [Metric.Fps, Metric.Low1, Metric.FrameTime];
+    private static readonly Metric[] CpuMetrics = [Metric.CpuLoad, Metric.CpuTemp, Metric.CpuClock, Metric.CpuPower];
+    private static readonly Metric[] GpuMetrics = [Metric.GpuLoad, Metric.GpuTemp, Metric.GpuHotSpot, Metric.GpuClock, Metric.GpuPower, Metric.Vram];
+
+    public OverlayPosition Position { get; set; } = OverlayPosition.TopLeft;
+    public int Monitor { get; set; }
+    public int OffsetX { get; set; } = 12;
+    public int OffsetY { get; set; } = 12;
+    public double FontSize { get; set; } = 14;
+    public string FontFamily { get; set; } = DefaultFont;
+    public double BackgroundOpacity { get; set; } = 0.55;
+    public string BackgroundColor { get; set; } = "#000000";
+    public string LabelColor { get; set; } = "#7FD4FF";
+    public string ValueColor { get; set; } = "#FFFFFF";
+    public string WarnColor { get; set; } = "#FFC107";
+    public string CritColor { get; set; } = "#FF5252";
+    public bool Horizontal { get; set; }
+    public bool ShowFpsGraph { get; set; }
+    public int UpdateIntervalMs { get; set; } = DefaultIntervalMs;
+    public int TempWarn { get; set; } = 75;
+    public int TempCrit { get; set; } = 90;
+    public string Hotkey { get; set; } = DefaultHotkey;
+    public bool StartWithWindows { get; set; }
+    public bool OverlayVisible { get; set; } = true;
+
+    public HashSet<Metric> Metrics { get; set; } =
+    [
+        Metric.Fps, Metric.Low1, Metric.FrameTime,
+        Metric.CpuLoad, Metric.CpuTemp,
+        Metric.GpuLoad, Metric.GpuTemp, Metric.Vram, Metric.Ram,
+    ];
+
+    public bool Has(Metric m) => Metrics.Contains(m);
+
+    [JsonIgnore] public bool NeedsFps => FpsMetrics.Any(Metrics.Contains);
+    [JsonIgnore] public bool NeedsCpu => CpuMetrics.Any(Metrics.Contains);
+    [JsonIgnore] public bool NeedsGpu => GpuMetrics.Any(Metrics.Contains);
+
+    /// <summary>Corrige valores inválidos ou fora do intervalo (ex.: JSON editado à mão).</summary>
+    public AppSettings Normalize()
+    {
+        Metrics ??= [];
+        Monitor = Math.Max(0, Monitor);
+        OffsetX = Math.Clamp(OffsetX, 0, 4000);
+        OffsetY = Math.Clamp(OffsetY, 0, 4000);
+        FontSize = Math.Clamp(FontSize, MinFontSize, MaxFontSize);
+        BackgroundOpacity = Math.Clamp(BackgroundOpacity, 0, 1);
+        UpdateIntervalMs = Math.Clamp(UpdateIntervalMs, 250, 5000);
+        TempWarn = Math.Clamp(TempWarn, 30, 120);
+        TempCrit = Math.Clamp(TempCrit, TempWarn, 130);
+        if (string.IsNullOrWhiteSpace(FontFamily)) FontFamily = DefaultFont;
+        if (string.IsNullOrWhiteSpace(Hotkey)) Hotkey = DefaultHotkey;
+        BackgroundColor = ValidColor(BackgroundColor, Defaults.BackgroundColor);
+        LabelColor = ValidColor(LabelColor, Defaults.LabelColor);
+        ValueColor = ValidColor(ValueColor, Defaults.ValueColor);
+        WarnColor = ValidColor(WarnColor, Defaults.WarnColor);
+        CritColor = ValidColor(CritColor, Defaults.CritColor);
+        return this;
+    }
+
+    /// <summary>Aceita #RRGGBB ou #AARRGGBB.</summary>
+    public static bool IsValidColor(string? hex) =>
+        hex is { Length: 7 or 9 } && hex[0] == '#' && !hex.AsSpan(1).ContainsAnyExcept("0123456789abcdefABCDEF");
+
+    private static string ValidColor(string? hex, string fallback) => IsValidColor(hex?.Trim()) ? hex!.Trim() : fallback;
+
+    public AppSettings Clone() => SettingsStore.Deserialize(SettingsStore.Serialize(this));
+}
+
+public static class SettingsStore
+{
+    private static readonly JsonSerializerOptions Options = new()
+    {
+        WriteIndented = true,
+        Converters = { new JsonStringEnumConverter() },
+    };
+
+    public static string DefaultPath { get; } = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "GeraFPS", "settings.json");
+
+    public static string Serialize(AppSettings s) => JsonSerializer.Serialize(s, Options);
+
+    public static AppSettings Deserialize(string json) =>
+        (JsonSerializer.Deserialize<AppSettings>(json, Options) ?? new AppSettings()).Normalize();
+
+    /// <summary>Carrega as configurações; arquivo ausente ou corrompido volta ao padrão.</summary>
+    public static AppSettings Load(string? path = null)
+    {
+        try { return Deserialize(File.ReadAllText(path ?? DefaultPath)); }
+        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException) { return new AppSettings(); }
+    }
+
+    public static void Save(AppSettings s, string? path = null)
+    {
+        path ??= DefaultPath;
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var tmp = path + ".tmp";
+        File.WriteAllText(tmp, Serialize(s));
+        File.Move(tmp, path, overwrite: true);
+    }
+}

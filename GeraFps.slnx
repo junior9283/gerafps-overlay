@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/GeraFps/GeraFps.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/GeraFps.Tests/GeraFps.Tests.csproj" />
+  </Folder>
+</Solution>

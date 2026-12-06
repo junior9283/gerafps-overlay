@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Using Include="System.IO" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <!-- Só a lógica pura do app é compilada aqui (o app é um executável self-contained). -->
+  <ItemGroup>
+    <Compile Include="..\..\src\GeraFps\Core\FrameStats.cs" Link="Core\FrameStats.cs" />
+    <Compile Include="..\..\src\GeraFps\Core\AppSettings.cs" Link="Core\AppSettings.cs" />
+    <Compile Include="..\..\src\GeraFps\Core\Lang.cs" Link="Core\Lang.cs" />
+    <Compile Include="..\..\src\GeraFps\Core\OverlayFormatter.cs" Link="Core\OverlayFormatter.cs" />
+    <Compile Include="..\..\src\GeraFps\Core\Hotkey.cs" Link="Core\Hotkey.cs" />
+    <Compile Include="..\..\src\GeraFps\Core\Native.cs" Link="Core\Native.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+  </ItemGroup>
+
+</Project>

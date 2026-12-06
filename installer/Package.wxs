@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+
+  <Package Name="GeraFPS Overlay"
+           Manufacturer="GeraFPS (open source)"
+           Version="$(Version)"
+           UpgradeCode="6C3E8A0B-5D2F-4B7A-9E1C-2F4D8B6A9C31"
+           Scope="perMachine"
+           Compressed="yes"
+           Language="1046">
+
+    <SummaryInformation Description="Overlay leve de FPS, uso e temperatura para jogos" />
+    <MajorUpgrade DowngradeErrorMessage="Uma versão mais nova do GeraFPS já está instalada." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <Icon Id="AppIcon" SourceFile="..\src\GeraFps\Assets\app.ico" />
+    <Property Id="ARPPRODUCTICON" Value="AppIcon" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/junior9283/gerafps-overlay" />
+    <Property Id="ARPHELPLINK" Value="https://github.com/junior9283/gerafps-overlay/issues" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="GeraFPS" />
+    </StandardDirectory>
+
+    <ComponentGroup Id="AppFiles" Directory="INSTALLFOLDER">
+      <Files Include="!(bindpath.publish)\**">
+        <Exclude Files="!(bindpath.publish)\*.pdb" />
+      </Files>
+    </ComponentGroup>
+
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Component Id="StartMenuShortcut">
+        <Shortcut Id="AppShortcut" Name="GeraFPS Overlay" Description="Overlay de FPS, uso e temperatura"
+                  Target="[INSTALLFOLDER]GeraFPS.exe" WorkingDirectory="INSTALLFOLDER" Icon="AppIcon" />
+        <RegistryValue Root="HKCU" Key="Software\GeraFPS" Name="StartMenuShortcut" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </StandardDirectory>
+
+    <!-- Remove a tarefa "Iniciar com o Windows" ao desinstalar (não em upgrades). -->
+    <SetProperty Id="RemoveStartupTask" Value="&quot;[System64Folder]schtasks.exe&quot; /Delete /F /TN &quot;GeraFPS Overlay&quot;"
+                 Before="RemoveStartupTask" Sequence="execute" />
+    <CustomAction Id="RemoveStartupTask" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec64"
+                  Execute="deferred" Impersonate="no" Return="ignore" />
+    <InstallExecuteSequence>
+      <Custom Action="RemoveStartupTask" Before="RemoveFiles"
+              Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+    </InstallExecuteSequence>
+
+    <Feature Id="Main" Title="GeraFPS Overlay" Level="1">
+      <ComponentGroupRef Id="AppFiles" />
+      <ComponentRef Id="StartMenuShortcut" />
+    </Feature>
+
+    <WixVariable Id="WixUILicenseRtf" Value="License.rtf" />
+    <Property Id="WIXUI_INSTALLDIR" Value="INSTALLFOLDER" />
+    <ui:WixUI Id="WixUI_InstallDir" />
+  </Package>
+</Wix>
