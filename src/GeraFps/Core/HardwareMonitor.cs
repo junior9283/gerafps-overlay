@@ -32,6 +32,8 @@ public sealed class HardwareMonitor : IDisposable
     private GpuEntry[] _gpus = [];
     private GpuEntry? _lastGpu;
 
+    /// <summary>Nomes já encurtados (<see cref="HardwareNames.Shorten"/>); o da GPU é o da última escolhida.</summary>
+    public string? CpuName { get; private set; }
     public string? GpuName { get; private set; }
     public string? Error { get; private set; }
 
@@ -90,6 +92,7 @@ public sealed class HardwareMonitor : IDisposable
                 Find(cpu, SensorType.Power, "CPU Package", "Package"),
                 cpu.Sensors.Where(s => s.SensorType == SensorType.Clock && s.Name.StartsWith("CPU Core")).ToArray());
             CpuTempMissing = _cpu.Temp?.Value is null;
+            CpuName = HardwareNames.Shorten(cpu.Name);
         }
 
         if (mem is not null)
@@ -102,7 +105,10 @@ public sealed class HardwareMonitor : IDisposable
         _incomplete = _cpu is { Load: null } or { Temp: null } || _memory is { Used: null };
     }
 
-    /// <summary>Lê CPU/GPU/memória pedidas. <paramref name="gpuAdapter"/>: id PCI da GPU que o jogo usa, se conhecido.</summary>
+    /// <summary>
+    /// Lê CPU/GPU/memória pedidas. <paramref name="gpuAdapter"/>: id PCI da GPU que o jogo usa, se conhecido;
+    /// com ele e <paramref name="gpu"/> false, só escolhe a GPU (para o nome), sem ler sensores.
+    /// </summary>
     public HardwareSnapshot Read(bool cpu, bool gpu, bool memory, string? gpuAdapter = null)
     {
         lock (_lock)
@@ -124,9 +130,9 @@ public sealed class HardwareMonitor : IDisposable
                     CpuClockMhz = count > 0 ? sum / count : null,
                 };
             }
-            if (gpu && PickGpu(gpuAdapter) is { Sensors: { } g } chosen)
+            var chosen = gpu || gpuAdapter is not null ? PickGpu(gpuAdapter, refresh: gpu) : null;
+            if (gpu && chosen is { Sensors: { } g })
             {
-                GpuName = chosen.Hw.Name;
                 snap = snap with
                 {
                     GpuLoad = g.Load?.Value, GpuTemp = g.Temp?.Value, GpuHotSpot = g.HotSpot?.Value,
@@ -140,23 +146,25 @@ public sealed class HardwareMonitor : IDisposable
                 var used = m.Used?.Value;
                 snap = snap with { RamUsedGb = used, RamTotalGb = used + m.Available?.Value };
             }
-            return snap;
+            return snap with { CpuName = CpuName, GpuName = GpuName };
         }
     }
 
     /// <summary>
     /// Usa a GPU que o jogo está usando (<paramref name="adapter"/>, id PCI) e só atualiza essa. Sem essa
     /// informação, mantém a última escolhida; sem nenhuma ainda, dedicadas primeiro. Entre várias
-    /// candidatas (ex.: duas placas iguais), a de maior carga.
+    /// candidatas (ex.: duas placas iguais), a de maior carga. Sem <paramref name="refresh"/>, não toca o hardware.
     /// </summary>
-    private GpuEntry? PickGpu(string? adapter)
+    private GpuEntry? PickGpu(string? adapter, bool refresh)
     {
         var candidates = adapter is null ? [] : Array.FindAll(_gpus, g => g.DeviceId.Contains(adapter, StringComparison.Ordinal));
         if (candidates.Length == 0)
             candidates = _lastGpu is not null ? [_lastGpu]
                 : Array.FindAll(_gpus, g => g.Dedicated) is { Length: > 0 } dedicated ? dedicated : _gpus;
-        foreach (var g in candidates) RefreshGpu(g);
-        return _lastGpu = candidates.MaxBy(g => g.Sensors?.Load?.Value ?? 0);
+        if (refresh) foreach (var g in candidates) RefreshGpu(g);
+        var chosen = candidates.MaxBy(g => g.Sensors?.Load?.Value ?? 0);
+        if (chosen != _lastGpu && chosen is not null) GpuName = HardwareNames.Shorten(chosen.Hw.Name);
+        return _lastGpu = chosen;
     }
 
     private const int MaxResolveTries = 6;

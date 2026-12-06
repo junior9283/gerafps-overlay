@@ -8,8 +8,8 @@ public enum OverlayPosition { TopLeft, TopRight, BottomLeft, BottomRight }
 public enum Metric
 {
     Fps, Low1, FrameTime,
-    CpuLoad, CpuTemp, CpuClock, CpuPower,
-    GpuLoad, GpuTemp, GpuHotSpot, GpuClock, GpuPower,
+    CpuName, CpuLoad, CpuTemp, CpuClock, CpuPower,
+    GpuName, GpuLoad, GpuTemp, GpuHotSpot, GpuClock, GpuPower,
     Vram, Ram, ProcessName, Clock
 }
 
@@ -18,8 +18,10 @@ public sealed class AppSettings
     public static readonly IReadOnlyDictionary<Metric, string> MetricNames = new Dictionary<Metric, string>
     {
         [Metric.Fps] = "FPS", [Metric.Low1] = "1% low", [Metric.FrameTime] = "Frametime",
+        [Metric.CpuName] = L.T("Nome da CPU", "CPU name"),
         [Metric.CpuLoad] = L.T("Uso da CPU", "CPU usage"), [Metric.CpuTemp] = L.T("Temp. da CPU", "CPU temp"),
         [Metric.CpuClock] = L.T("Clock da CPU", "CPU clock"), [Metric.CpuPower] = L.T("Consumo da CPU", "CPU power"),
+        [Metric.GpuName] = L.T("Nome da GPU", "GPU name"),
         [Metric.GpuLoad] = L.T("Uso da GPU", "GPU usage"), [Metric.GpuTemp] = L.T("Temp. da GPU", "GPU temp"),
         [Metric.GpuHotSpot] = L.T("Hot spot da GPU", "GPU hot spot"), [Metric.GpuClock] = L.T("Clock da GPU", "GPU clock"),
         [Metric.GpuPower] = L.T("Consumo da GPU", "GPU power"), [Metric.Vram] = "VRAM", [Metric.Ram] = "RAM",

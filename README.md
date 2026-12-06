@@ -33,8 +33,8 @@ O **GeraFPS** mostra por cima do jogo, em tempo real:
 | Grupo | Métricas |
 |---|---|
 | **FPS** | FPS atual, **1% low** (média dos 1% piores frames dos últimos 10 s) e **frametime** (ms) |
-| **CPU** | uso (%), temperatura (°C), clock médio (GHz) e consumo (W) |
-| **GPU** | uso (%), temperatura, *hot spot*, clock (MHz) e consumo (W) |
+| **CPU** | modelo (ex.: Intel Core i5-10500H), uso (%), temperatura (°C), clock médio (GHz) e consumo (W) |
+| **GPU** | modelo (ex.: NVIDIA GeForce GTX 1650), uso (%), temperatura, *hot spot*, clock (MHz) e consumo (W) |
 | **Memória** | VRAM usada/total e RAM usada/total |
 | **Extras** | nome do jogo em foco, relógio e gráfico de FPS |
 
@@ -164,8 +164,8 @@ Issues e pull requests são bem-vindos. Antes de enviar, rode `dotnet test`.
 | Group | Metrics |
 |---|---|
 | **FPS** | current FPS, **1% low** (average of the worst 1% frames over the last 10 s) and **frametime** (ms) |
-| **CPU** | usage (%), temperature (°C), average clock (GHz) and power (W) |
-| **GPU** | usage (%), temperature, hot spot, clock (MHz) and power (W) |
+| **CPU** | model (e.g. Intel Core i5-10500H), usage (%), temperature (°C), average clock (GHz) and power (W) |
+| **GPU** | model (e.g. NVIDIA GeForce GTX 1650), usage (%), temperature, hot spot, clock (MHz) and power (W) |
 | **Memory** | used/total VRAM and used/total RAM |
 | **Extras** | focused game name, clock and FPS graph |
 

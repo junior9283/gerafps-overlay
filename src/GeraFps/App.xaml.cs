@@ -210,7 +210,7 @@ public partial class App : Application
         var (pid, name) = _target;
         // Lê só a GPU que o jogo usa: em notebooks com duas GPUs, a dedicada não é acordada à toa.
         var hw = await Task.Run(() => _hardware.Read(s.NeedsCpu, s.NeedsGpu, s.Has(Metric.Ram),
-            s.NeedsGpu ? _gpuActivity.AdapterFor(pid) : null), ct);
+            s.NeedsGpu || s.Has(Metric.GpuName) ? _gpuActivity.AdapterFor(pid) : null), ct);
         var fps = s.NeedsFps ? _presents.GetStats(pid) : FrameStats.Empty;
         overlay.Render(OverlayFormatter.Build(s, hw, fps, name, DateTime.Now), fps);
     }

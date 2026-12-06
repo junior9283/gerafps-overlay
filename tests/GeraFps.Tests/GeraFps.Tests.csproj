@@ -23,6 +23,7 @@
     <Compile Include="..\..\src\GeraFps\Core\Hotkey.cs" Link="Core\Hotkey.cs" />
     <Compile Include="..\..\src\GeraFps\Core\Native.cs" Link="Core\Native.cs" />
     <Compile Include="..\..\src\GeraFps\Core\GpuActivity.cs" Link="Core\GpuActivity.cs" />
+    <Compile Include="..\..\src\GeraFps\Core\HardwareNames.cs" Link="Core\HardwareNames.cs" />
   </ItemGroup>
 
   <ItemGroup>

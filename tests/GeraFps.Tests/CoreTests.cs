@@ -106,6 +106,38 @@ public class OverlayFormatterTests
 
         Assert.Equal(["cs2", "3,2 GHz", "HS 70°C", "09:05"], rows.Select(r => r.Values[0].Text));
     }
+
+    [Fact]
+    public void Hardware_names_go_above_their_values()
+    {
+        var s = new AppSettings { Metrics = [Metric.CpuName, Metric.CpuLoad, Metric.GpuName, Metric.GpuLoad] };
+        var hw = Hw with { CpuName = "Intel Core i5-10500H", GpuName = "NVIDIA GeForce GTX 1650 Max-Q" };
+        var rows = OverlayFormatter.Build(s, hw, FrameStats.Empty, null, DateTime.Now, PtBr);
+
+        Assert.Equal(["", "CPU", "", "GPU"], rows.Select(r => r.Label));
+        Assert.Equal("Intel Core i5-10500H", rows[0].Values[0].Text);
+        Assert.Equal("NVIDIA GeForce GTX 1650 Max-Q", rows[2].Values[0].Text);
+        // Só o nome não exige ler sensores.
+        Assert.False(new AppSettings { Metrics = [Metric.CpuName] }.NeedsCpu);
+        Assert.False(new AppSettings { Metrics = [Metric.GpuName] }.NeedsGpu);
+    }
+
+    [Fact]
+    public void Unknown_hardware_name_shows_placeholder() =>
+        Assert.Equal("--", OverlayFormatter.Build(new AppSettings { Metrics = [Metric.GpuName] },
+            HardwareSnapshot.Empty, FrameStats.Empty, null, DateTime.Now, PtBr)[0].Values[0].Text);
+
+    [Theory]
+    [InlineData("12th Gen Intel(R) Core(TM) i7-12700H", "Intel Core i7-12700H")]
+    [InlineData("Intel(R) Core(TM) i5-10500H CPU @ 2.50GHz", "Intel Core i5-10500H")]
+    [InlineData("AMD Ryzen 7 5800H with Radeon Graphics", "AMD Ryzen 7 5800H")]
+    [InlineData("AMD Ryzen 9 7950X 16-Core Processor", "AMD Ryzen 9 7950X")]
+    [InlineData("NVIDIA GeForce GTX 1650 with Max-Q Design", "NVIDIA GeForce GTX 1650 Max-Q")]
+    [InlineData("Intel(R) UHD Graphics", "Intel UHD Graphics")]
+    [InlineData("AMD Radeon RX 7800 XT", "AMD Radeon RX 7800 XT")]
+    [InlineData("Intel(R) Core(TM) Ultra 7 155H", "Intel Core Ultra 7 155H")]
+    [InlineData("CPU", "CPU")]
+    public void Shortens_hardware_names(string raw, string expected) => Assert.Equal(expected, HardwareNames.Shorten(raw));
 }
 
 public sealed class TempFile : IDisposable
