@@ -46,7 +46,9 @@ Temperaturas mudam de cor ao passar dos limites de **alerta** e **crítico**, qu
 |---|---|---|
 | ![vertical](docs/images/overlay-vertical.png) | ![horizontal](docs/images/overlay-horizontal.png) | ![mínimo](docs/images/overlay-minimal.png) |
 
-<p align="center"><img src="docs/images/settings.png" width="520" alt="Configurações" /></p>
+| Métricas | Aparência (com as cores dos nomes) |
+|---|---|
+| ![Configurações: métricas](docs/images/settings.png) | ![Configurações: aparência](docs/images/settings-appearance.png) |
 
 > Os prints usam uma cena de demonstração animada (60 Hz → 60 FPS) incluída em `tools/demo-scene.ps1`.
 
@@ -176,6 +178,10 @@ Temperatures change color when they cross your **warning** and **critical** thre
 | Full vertical | Single line | Minimal |
 |---|---|---|
 | ![vertical](docs/images/overlay-vertical.png) | ![horizontal](docs/images/overlay-horizontal.png) | ![minimal](docs/images/overlay-minimal.png) |
+
+| Metrics | Appearance (with name colors) |
+|---|---|
+| ![Settings: metrics](docs/images/settings.png) | ![Settings: appearance](docs/images/settings-appearance.png) |
 
 > Screenshots use an animated demo scene (60 Hz → 60 FPS) included in `tools/demo-scene.ps1`. The UI switches to English automatically on non-Portuguese Windows.
 
