@@ -69,6 +69,8 @@ public partial class SettingsWindow : Window
         FontBox.Text = s.FontFamily;
         LabelColorBox.Text = s.LabelColor;
         ValueColorBox.Text = s.ValueColor;
+        NameColorBox.Text = s.NameColor;
+        NameBackgroundColorBox.Text = s.NameBackgroundColor;
         BackgroundColorBox.Text = s.BackgroundColor;
         HorizontalBox.IsChecked = s.Horizontal;
         GraphBox.IsChecked = s.ShowFpsGraph;
@@ -94,6 +96,8 @@ public partial class SettingsWindow : Window
         s.FontFamily = FontBox.Text.Trim();
         s.LabelColor = LabelColorBox.Text;
         s.ValueColor = ValueColorBox.Text;
+        s.NameColor = NameColorBox.Text;
+        s.NameBackgroundColor = NameBackgroundColorBox.Text;
         s.BackgroundColor = BackgroundColorBox.Text;
         s.Horizontal = HorizontalBox.IsChecked == true;
         s.ShowFpsGraph = GraphBox.IsChecked == true;

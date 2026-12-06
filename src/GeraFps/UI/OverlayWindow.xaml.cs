@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -14,6 +15,7 @@ public partial class OverlayWindow : Window
     private int _historyCount;
     private AppSettings _settings = new();
     private Brush _label = Brushes.White, _value = Brushes.White, _warn = Brushes.Orange, _crit = Brushes.Red;
+    private Brush _name = Brushes.White, _nameBg = Brushes.Transparent;
     private IntPtr _hwnd;
 
     public OverlayWindow()
@@ -40,6 +42,8 @@ public partial class OverlayWindow : Window
         _value = Brush(s.ValueColor);
         _warn = Brush(s.WarnColor);
         _crit = Brush(s.CritColor);
+        _name = Brush(s.NameColor);
+        _nameBg = Brush(s.NameBackgroundColor);
         var bg = (Color)ColorConverter.ConvertFromString(s.BackgroundColor);
         bg.A = (byte)Math.Round(s.BackgroundOpacity * 255);
         Panel.Background = new SolidColorBrush(bg);
@@ -58,6 +62,11 @@ public partial class OverlayWindow : Window
         {
             if (i > 0) inlines.Add(_settings.Horizontal ? new Run("   ") : new LineBreak());
             var row = rows[i];
+            if (row.IsName)
+            {
+                inlines.Add(NameChip(row.Values[0].Text));
+                continue;
+            }
             if (row.Label.Length > 0) inlines.Add(new Run(row.Label.PadRight(_settings.Horizontal ? 0 : 5) + " ") { Foreground = _label });
             for (int j = 0; j < row.Values.Count; j++)
             {
@@ -69,6 +78,16 @@ public partial class OverlayWindow : Window
         if (_settings.ShowFpsGraph) UpdateGraph(fps.Fps);
         Reposition(); // reafirma o "sempre no topo" a cada atualização
     }
+
+    /// <summary>Nome em destaque: bloco arredondado com as cores próprias (o mesmo visual da prévia nas configurações).</summary>
+    private InlineUIContainer NameChip(string text) => new(new Border
+    {
+        Background = _nameBg,
+        CornerRadius = new CornerRadius(4),
+        Padding = new Thickness(6, 0, 6, 0),
+        Margin = new Thickness(0, 1, 0, 1),
+        Child = new TextBlock { Text = text, Foreground = _name },
+    }) { BaselineAlignment = BaselineAlignment.Center };
 
     private void UpdateGraph(double fps)
     {

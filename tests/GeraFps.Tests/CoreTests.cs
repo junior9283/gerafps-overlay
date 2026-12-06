@@ -115,6 +115,7 @@ public class OverlayFormatterTests
         var rows = OverlayFormatter.Build(s, hw, FrameStats.Empty, null, DateTime.Now, PtBr);
 
         Assert.Equal(["", "CPU", "", "GPU"], rows.Select(r => r.Label));
+        Assert.Equal([true, false, true, false], rows.Select(r => r.IsName)); // nomes recebem as cores de destaque
         Assert.Equal("Intel Core i5-10500H", rows[0].Values[0].Text);
         Assert.Equal("NVIDIA GeForce GTX 1650 Max-Q", rows[2].Values[0].Text);
         // Só o nome não exige ler sensores.
@@ -202,6 +203,13 @@ public class SettingsTests
     [InlineData("<script>", "#7FD4FF")]
     public void Normalize_validates_colors(string input, string expected) =>
         Assert.Equal(expected, new AppSettings { LabelColor = input }.Normalize().LabelColor);
+
+    [Fact]
+    public void Normalize_also_validates_name_colors()
+    {
+        var s = new AppSettings { NameColor = "x", NameBackgroundColor = "x" }.Normalize();
+        Assert.Equal((new AppSettings().NameColor, new AppSettings().NameBackgroundColor), (s.NameColor, s.NameBackgroundColor));
+    }
 
     [Fact]
     public void Needs_flags_follow_metrics()

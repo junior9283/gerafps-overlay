@@ -59,6 +59,9 @@ public sealed class AppSettings
     public string BackgroundColor { get; set; } = "#000000";
     public string LabelColor { get; set; } = "#7FD4FF";
     public string ValueColor { get; set; } = "#FFFFFF";
+    /// <summary>Texto e fundo dos nomes (CPU, GPU, jogo); o fundo aceita #AARRGGBB para transparência.</summary>
+    public string NameColor { get; set; } = "#FFE082";
+    public string NameBackgroundColor { get; set; } = "#B31E3A5F";
     public string WarnColor { get; set; } = "#FFC107";
     public string CritColor { get; set; } = "#FF5252";
     public bool Horizontal { get; set; }
@@ -100,6 +103,8 @@ public sealed class AppSettings
         BackgroundColor = ValidColor(BackgroundColor, Defaults.BackgroundColor);
         LabelColor = ValidColor(LabelColor, Defaults.LabelColor);
         ValueColor = ValidColor(ValueColor, Defaults.ValueColor);
+        NameColor = ValidColor(NameColor, Defaults.NameColor);
+        NameBackgroundColor = ValidColor(NameBackgroundColor, Defaults.NameBackgroundColor);
         WarnColor = ValidColor(WarnColor, Defaults.WarnColor);
         CritColor = ValidColor(CritColor, Defaults.CritColor);
         return this;

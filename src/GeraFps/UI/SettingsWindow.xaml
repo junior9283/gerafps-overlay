@@ -151,14 +151,34 @@
                                         <TextBlock Style="{StaticResource FieldLabel}" Margin="0" Text="{core:T Pt='Tamanho', En='Size'}" />
                                     </DockPanel>
                                     <Slider x:Name="FontSizeSlider" Minimum="8" Maximum="48" TickFrequency="1" IsSnapToTickEnabled="True" />
+                                    <CheckBox x:Name="HorizontalBox" Margin="0,12,0,0" Content="{core:T Pt='Tudo em uma linha', En='Single line'}" />
+                                    <TextBlock Style="{StaticResource Muted}" Text="{core:T Pt='Bom para o topo da tela; desligado, cada grupo fica numa linha.', En='Good for the top of the screen; off, each group gets its own line.'}" />
                                 </StackPanel>
                             </Border>
                             <Border Style="{StaticResource Card}">
                                 <StackPanel>
-                                    <TextBlock Style="{StaticResource CardTitle}" Text="Layout" />
-                                    <CheckBox x:Name="HorizontalBox" Content="{core:T Pt='Tudo em uma linha', En='Single line'}" />
-                                    <TextBlock Style="{StaticResource Muted}" Margin="0,4,0,0"
-                                               Text="{core:T Pt='Bom para o topo da tela; desligado, cada grupo fica numa linha.', En='Good for the top of the screen; off, each group gets its own line.'}" />
+                                    <DockPanel Margin="0,0,0,10">
+                                        <!-- Prévia ao vivo com as cores digitadas. -->
+                                        <Border DockPanel.Dock="Right" CornerRadius="4" Padding="6,1" VerticalAlignment="Center"
+                                                Background="{Binding Text, ElementName=NameBackgroundColorBox}">
+                                            <TextBlock Text="GeForce GTX 1650" FontFamily="{Binding Text, ElementName=FontBox}"
+                                                       Foreground="{Binding Text, ElementName=NameColorBox}" />
+                                        </Border>
+                                        <TextBlock Style="{StaticResource CardTitle}" Margin="0" Text="{core:T Pt='Nomes', En='Names'}" />
+                                    </DockPanel>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="12" /><ColumnDefinition /></Grid.ColumnDefinitions>
+                                        <StackPanel>
+                                            <TextBlock Style="{StaticResource FieldLabel}" Margin="0,0,0,5" Text="{core:T Pt='Texto', En='Text'}" />
+                                            <TextBox x:Name="NameColorBox" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2">
+                                            <TextBlock Style="{StaticResource FieldLabel}" Margin="0,0,0,5" Text="{core:T Pt='Fundo', En='Background'}" />
+                                            <TextBox x:Name="NameBackgroundColorBox" />
+                                        </StackPanel>
+                                    </Grid>
+                                    <TextBlock Style="{StaticResource Muted}" Margin="0,8,0,0"
+                                               Text="{core:T Pt='CPU, GPU e jogo. Fundo #AARRGGBB aceita transparência.', En='CPU, GPU and game. #AARRGGBB background allows transparency.'}" />
                                 </StackPanel>
                             </Border>
                         </StackPanel>
