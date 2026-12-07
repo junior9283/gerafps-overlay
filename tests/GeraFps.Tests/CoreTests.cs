@@ -57,6 +57,50 @@ public class FrameStatsTests
     [Fact]
     public void Duplicate_timestamps_do_not_divide_by_zero() =>
         Assert.False(FrameStats.Compute([5.0, 5.0]).HasData);
+
+    [Fact]
+    public void Frames_marked_as_generated_split_real_and_generated()
+    {
+        // FSR FG 2x: 120 presents/s, um em cada dois marcado como gerado.
+        var presents = Frames(600, 1000.0 / 120);
+        var generated = presents.Where((_, i) => i % 2 == 1).ToArray();
+        var s = FrameStats.Compute(presents, generatedMs: generated);
+        Assert.True(s.HasFrameGen);
+        Assert.False(s.GeneratedEstimated);
+        Assert.Equal(120, s.Fps, 1);
+        Assert.Equal(60, s.GeneratedFps, 0);
+        Assert.Equal(60, s.RealFps, 0);
+    }
+
+    [Fact]
+    public void Generated_frames_are_estimated_from_game_frame_markers()
+    {
+        // DLSS FG 4x: 240 presents/s e só 60 frames do jogo (marcadores PCL antes do Present real).
+        var presents = Frames(2400, 1000.0 / 240);
+        var appFrames = presents.Where((_, i) => i % 4 == 0).Select(t => t - 0.5).ToArray();
+        var s = FrameStats.Compute(presents, appFramesMs: appFrames);
+        Assert.True(s.GeneratedEstimated);
+        Assert.Equal(180, s.GeneratedFps, 0);
+        Assert.Equal(60, s.RealFps, 0);
+    }
+
+    [Fact]
+    public void Reflex_markers_without_frame_generation_are_not_frame_gen()
+    {
+        var presents = Frames(600, 1000.0 / 60);
+        var s = FrameStats.Compute(presents, appFramesMs: presents.Select(t => t - 0.5).ToArray());
+        Assert.False(s.HasFrameGen);
+        Assert.Equal(s.Fps, s.RealFps);
+    }
+
+    [Fact]
+    public void Old_generated_marks_outside_the_window_are_ignored()
+    {
+        // Geração desligada há 5 s: as marcas antigas não contam no FPS atual.
+        var presents = Frames(600, 1000.0 / 60);
+        var s = FrameStats.Compute(presents, generatedMs: presents[..100]);
+        Assert.False(s.HasFrameGen);
+    }
 }
 
 public class OverlayFormatterTests
@@ -81,6 +125,17 @@ public class OverlayFormatterTests
         Assert.Equal(new OverlayValue("92°C", Severity.Crit), rows[2].Values[1]);
         Assert.Equal("2,0/4,0 GB", rows[3].Values[0].Text);
         Assert.Equal("12,3/15,8 GB", rows[4].Values[0].Text);
+    }
+
+    [Fact]
+    public void Real_and_generated_fps_appear_only_with_frame_generation()
+    {
+        var exact = OverlayFormatter.Build(new AppSettings(), Hw, new FrameStats(120, 8.3, 50, GeneratedFps: 60), null, DateTime.Now, PtBr);
+        string gen = L.T("Ger ", "Gen ");
+        Assert.Equal(["120", "Real 60", gen + "60", "1% 50", "8,3 ms"], exact[0].Values.Select(v => v.Text));
+
+        var estimated = OverlayFormatter.Build(new AppSettings(), Hw, new FrameStats(240, 4.2, 50, 180, GeneratedEstimated: true), null, DateTime.Now, PtBr);
+        Assert.Equal(["240", "Real ~60", gen + "~180"], estimated[0].Values.Take(3).Select(v => v.Text));
     }
 
     [Fact]
@@ -168,6 +223,13 @@ public class OverlayFormatterTests
     [InlineData("AMD Radeon RX 7800 XT", "AMD Radeon RX 7800 XT")]
     [InlineData("Intel(R) Core(TM) Ultra 7 155H", "Intel Core Ultra 7 155H")]
     [InlineData("CPU", "CPU")]
+    [InlineData("Intel(R) Core(TM) i7-10700K CPU @ 3.80GHz", "Intel Core i7-10700K")]
+    [InlineData("NVIDIA GeForce RTX 4060 Ti", "NVIDIA GeForce RTX 4060 Ti")]
+    [InlineData("NVIDIA GeForce RTX 5090", "NVIDIA GeForce RTX 5090")]
+    [InlineData("AMD Radeon RX 9070 XT", "AMD Radeon RX 9070 XT")]
+    [InlineData("Intel(R) Arc(TM) B580 Graphics", "Intel Arc B580 Graphics")]
+    [InlineData("Intel(R) Core(TM) Ultra 7 265K", "Intel Core Ultra 7 265K")]
+    [InlineData("AMD Ryzen 9 9950X3D 16-Core Processor", "AMD Ryzen 9 9950X3D")]
     public void Shortens_hardware_names(string raw, string expected) => Assert.Equal(expected, HardwareNames.Shorten(raw));
 }
 
@@ -228,6 +290,20 @@ public class SettingsTests
     [InlineData("<script>", "#7FD4FF")]
     public void Normalize_validates_colors(string input, string expected) =>
         Assert.Equal(expected, new AppSettings { LabelColor = input }.Normalize().LabelColor);
+
+    [Fact]
+    public void Settings_before_frame_generation_gain_real_and_generated_fps_once()
+    {
+        var old = SettingsStore.Deserialize("""{"Metrics": ["Fps", "CpuTemp"]}""");
+        Assert.Contains(Metric.RealFps, old.Metrics);
+        Assert.Contains(Metric.GenFps, old.Metrics);
+
+        // Já migrado: desmarcar é respeitado.
+        var migrated = SettingsStore.Deserialize("""{"SettingsVersion": 1, "Metrics": ["Fps"]}""");
+        Assert.Equal([Metric.Fps], migrated.Metrics);
+        // Sem FPS, nada a acrescentar.
+        Assert.DoesNotContain(Metric.GenFps, SettingsStore.Deserialize("""{"Metrics": ["CpuTemp"]}""").Metrics);
+    }
 
     [Fact]
     public void Legacy_fps_graph_migrates_to_graph_metrics()
@@ -298,8 +374,13 @@ public class GpuActivityTests
         Assert.Contains(GpuActivity.PciId(0x10DE, 0x1F9D), @"PCI\VEN_10DE&DEV_1F9D&SUBSYS_12F41462&REV_A1\4&12B1CE72&0&0009");
 
     [Fact]
-    public void Adapters_registry_read_gives_pci_ids() =>
-        Assert.All(GpuActivity.ReadAdapters().Values, id => Assert.Matches("^VEN_[0-9A-F]{4}&DEV_[0-9A-F]{4}$", id));
+    public void Adapters_registry_read_gives_pci_ids_and_names()
+    {
+        var adapters = GpuActivity.ReadAdapters().Values;
+        Assert.All(adapters, a => Assert.Matches("^VEN_[0-9A-F]{4}&DEV_[0-9A-F]{4}$", a.PciId));
+        // O nome vem do driver: vale para qualquer placa, sem lista de modelos no app.
+        if (adapters.Count > 0) Assert.Contains(adapters, a => !string.IsNullOrWhiteSpace(a.Name));
+    }
 }
 
 public class HotkeyTests

@@ -12,7 +12,11 @@ namespace GeraFps.Core;
 /// </summary>
 public sealed partial class GpuActivity : IDisposable
 {
-    private const long UnusedQueryMs = 30_000;
+    private const long UnusedQueryMs = 30_000, AdapterReloadMs = 30_000;
+
+    /// <param name="PciId">"VEN_10DE&amp;DEV_1F9D".</param>
+    /// <param name="Name">Nome escrito pelo driver, já encurtado (ex.: "NVIDIA GeForce RTX 4060 Ti"); vale para qualquer placa.</param>
+    public readonly record struct Adapter(string PciId, string? Name);
 
     private sealed class Query(nint handle, nint counter)
     {
@@ -20,22 +24,22 @@ public sealed partial class GpuActivity : IDisposable
         public long LastUsed = Environment.TickCount64;
     }
 
-    private readonly Dictionary<long, string> _adapters = ReadAdapters();
+    private Dictionary<long, Adapter> _adapters = ReadAdapters();
     private readonly Dictionary<int, Query> _queries = [];
     private readonly int _dwmPid = DwmProcessId();
-    private long _nextPrune;
+    private long _nextPrune, _nextAdapterReload;
 
     public GpuActivity() => Sample(_dwmPid); // a primeira coleta só estabelece a base da taxa
 
     /// <summary>
-    /// Identificador PCI ("VEN_10DE&amp;DEV_1F9D") da GPU que o processo usa; se ele não usa nenhuma,
+    /// Placa (id PCI "VEN_10DE&amp;DEV_1F9D" e nome) que o processo usa; se ele não usa nenhuma,
     /// a do compositor da área de trabalho (DWM). Null se não der para saber.
     /// </summary>
-    public string? AdapterFor(int pid) => Sample(pid) ?? Sample(_dwmPid);
+    public Adapter? AdapterFor(int pid) => Sample(pid) ?? Sample(_dwmPid);
 
-    private string? Sample(int pid)
+    private Adapter? Sample(int pid)
     {
-        if (pid <= 0 || _adapters.Count == 0) return null;
+        if (pid <= 0) return null;
         PruneUnused();
         if (!_queries.TryGetValue(pid, out var q))
         {
@@ -43,7 +47,14 @@ public sealed partial class GpuActivity : IDisposable
             return null;
         }
         q.LastUsed = Environment.TickCount64;
-        return PickAdapter(Collect(q)) is { } luid ? _adapters.GetValueOrDefault(luid) : null;
+        if (PickAdapter(Collect(q)) is not { } luid) return null;
+        // Placa ainda fora do cadastro (ex.: driver terminou de carregar depois do app): relê o registro.
+        if (!_adapters.ContainsKey(luid) && Environment.TickCount64 >= _nextAdapterReload)
+        {
+            _nextAdapterReload = Environment.TickCount64 + AdapterReloadMs;
+            _adapters = ReadAdapters();
+        }
+        return _adapters.TryGetValue(luid, out var adapter) ? adapter : null;
     }
 
     /// <summary>Soma a utilização por placa (LUID) e devolve a mais usada; null sem amostras.</summary>
@@ -68,17 +79,18 @@ public sealed partial class GpuActivity : IDisposable
 
     internal static string PciId(int vendor, int device) => $"VEN_{vendor:X4}&DEV_{device:X4}";
 
-    /// <summary>LUID → identificador PCI, a partir do cadastro de adaptadores que o DirectX mantém no registro.</summary>
-    internal static Dictionary<long, string> ReadAdapters()
+    /// <summary>LUID → placa (id PCI e nome), a partir do cadastro de adaptadores que o DirectX mantém no registro.</summary>
+    internal static Dictionary<long, Adapter> ReadAdapters()
     {
-        var map = new Dictionary<long, string>();
+        var map = new Dictionary<long, Adapter>();
         using var root = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\DirectX");
         if (root is null) return map;
         foreach (var name in root.GetSubKeyNames())
         {
             using var key = root.OpenSubKey(name);
             if (key?.GetValue("AdapterLuid") is long luid && key.GetValue("VendorId") is int vendor && key.GetValue("DeviceId") is int device)
-                map[luid] = PciId(vendor, device);
+                map[luid] = new(PciId(vendor, device),
+                    key.GetValue("Description") is string { Length: > 0 } description ? HardwareNames.Shorten(description) : null);
         }
         return map;
     }

@@ -20,6 +20,7 @@ public sealed class HardwareMonitor : IDisposable
         /// <summary>Caminho do dispositivo, que contém "VEN_xxxx&amp;DEV_xxxx" (casa com <see cref="GpuActivity.AdapterFor"/>).</summary>
         public readonly string DeviceId = ((hw as LibreHardwareMonitor.Hardware.Gpu.GenericGpu)?.DeviceId ?? "").ToUpperInvariant();
         public readonly bool Dedicated = hw.HardwareType is HardwareType.GpuNvidia or HardwareType.GpuAmd;
+        public readonly string ShortName = HardwareNames.Shorten(hw.Name);
         public GpuSensors? Sensors;
         public int ResolveTries;
         public long NextResolve;
@@ -32,7 +33,10 @@ public sealed class HardwareMonitor : IDisposable
     private GpuEntry[] _gpus = [];
     private GpuEntry? _lastGpu;
 
-    /// <summary>Nomes já encurtados (<see cref="HardwareNames.Shorten"/>); o da GPU é o da última escolhida.</summary>
+    /// <summary>
+    /// Nomes já encurtados (<see cref="HardwareNames.Shorten"/>). O da GPU é o da placa que o jogo usa,
+    /// como o driver a registrou no Windows quando o LibreHardwareMonitor não a reconhece; senão, o da última escolhida.
+    /// </summary>
     public string? CpuName { get; private set; }
     public string? GpuName { get; private set; }
     public string? Error { get; private set; }
@@ -61,6 +65,11 @@ public sealed class HardwareMonitor : IDisposable
     }
 
     private const long ResolveRetryMs = 10_000, ResolveWindowMs = 60_000;
+    /// <summary>Fabricante da GPU em uso ausente da lista: refaz a busca a cada 30 s, até 10 vezes (driver que carrega depois do app).</summary>
+    private const long GpuReloadMs = 30_000;
+    private const int MaxGpuReloads = 10;
+    private long _nextGpuReload;
+    private int _gpuReloads;
     private long _nextResolve, _resolveUntil;
     private bool _incomplete;
 
@@ -98,18 +107,16 @@ public sealed class HardwareMonitor : IDisposable
         if (mem is not null)
             _memory = new MemSensors(mem, Find(mem, SensorType.Data, "Memory Used"), Find(mem, SensorType.Data, "Memory Available"));
 
-        if (_gpus.Length == 0)
-            _gpus = all.Where(h => h.HardwareType is HardwareType.GpuNvidia or HardwareType.GpuAmd or HardwareType.GpuIntel)
-                .Select(h => new GpuEntry(h)).ToArray();
+        if (_gpus.Length == 0) _gpus = GpusOf(all);
 
         _incomplete = _cpu is { Load: null } or { Temp: null } || _memory is { Used: null };
     }
 
     /// <summary>
-    /// Lê CPU/GPU/memória pedidas. <paramref name="gpuAdapter"/>: id PCI da GPU que o jogo usa, se conhecido;
-    /// com ele e <paramref name="gpu"/> false, só escolhe a GPU (para o nome), sem ler sensores.
+    /// Lê CPU/GPU/memória pedidas. <paramref name="gpuAdapter"/>: GPU que o jogo usa, se conhecida;
+    /// com ela e <paramref name="gpu"/> false, só escolhe a GPU (para o nome), sem ler sensores.
     /// </summary>
-    public HardwareSnapshot Read(bool cpu, bool gpu, bool memory, string? gpuAdapter = null)
+    public HardwareSnapshot Read(bool cpu, bool gpu, bool memory, GpuActivity.Adapter? gpuAdapter = null)
     {
         lock (_lock)
         {
@@ -151,21 +158,67 @@ public sealed class HardwareMonitor : IDisposable
     }
 
     /// <summary>
-    /// Usa a GPU que o jogo está usando (<paramref name="adapter"/>, id PCI) e só atualiza essa. Sem essa
+    /// Usa a GPU que o jogo está usando (<paramref name="adapter"/>) e só atualiza essa. Sem essa
     /// informação, mantém a última escolhida; sem nenhuma ainda, dedicadas primeiro. Entre várias
     /// candidatas (ex.: duas placas iguais), a de maior carga. Sem <paramref name="refresh"/>, não toca o hardware.
     /// </summary>
-    private GpuEntry? PickGpu(string? adapter, bool refresh)
+    private GpuEntry? PickGpu(GpuActivity.Adapter? adapter, bool refresh)
     {
-        var candidates = adapter is null ? [] : Array.FindAll(_gpus, g => g.DeviceId.Contains(adapter, StringComparison.Ordinal));
+        string? pci = adapter?.PciId;
+        var candidates = Matching(pci);
+        // Recarregar só ajuda se faltar o fabricante inteiro (driver ainda não pronto). Com a placa listada sem
+        // DeviceId (ex.: NVIDIA sem NVML), não casa nunca, mas a reserva abaixo já é ela.
+        if (pci is not null && candidates.Length == 0 && !HasVendor(pci) && ReloadGpusIfDue()) candidates = Matching(pci);
+        bool unmatched = pci is not null && candidates.Length == 0;
         if (candidates.Length == 0)
             candidates = _lastGpu is not null ? [_lastGpu]
                 : Array.FindAll(_gpus, g => g.Dedicated) is { Length: > 0 } dedicated ? dedicated : _gpus;
         if (refresh) foreach (var g in candidates) RefreshGpu(g);
         var chosen = candidates.MaxBy(g => g.Sensors?.Load?.Value ?? 0);
-        if (chosen != _lastGpu && chosen is not null) GpuName = HardwareNames.Shorten(chosen.Hw.Name);
+        // Sem casar a GPU do jogo, o nome que o Windows dá a ela é o confiável (a reserva pode ser outra placa).
+        GpuName = (unmatched ? adapter?.Name : null) ?? chosen?.ShortName;
         return _lastGpu = chosen;
     }
+
+    private GpuEntry[] Matching(string? pci) =>
+        pci is null ? [] : Array.FindAll(_gpus, g => g.DeviceId.Contains(pci, StringComparison.Ordinal));
+
+    private bool HasVendor(string pci) => Array.Exists(_gpus, g => g.Hw.HardwareType == (pci[..8] switch
+    {
+        "VEN_10DE" => HardwareType.GpuNvidia,
+        "VEN_1002" => HardwareType.GpuAmd,
+        "VEN_8086" => HardwareType.GpuIntel,
+        _ => g.Hw.HardwareType, // fabricante que o LibreHardwareMonitor não lê: recarregar não adianta
+    }));
+
+    /// <summary>
+    /// Recria as GPUs no LibreHardwareMonitor. Uma placa cujo driver (ex.: NVAPI) ainda não estava pronto
+    /// quando o app abriu, como ao iniciar com o Windows, só aparece assim, sem reiniciar o app.
+    /// </summary>
+    private bool ReloadGpusIfDue()
+    {
+        long now = Environment.TickCount64;
+        if (_computer is null || _gpuReloads >= MaxGpuReloads || now < _nextGpuReload) return false;
+        _nextGpuReload = now + GpuReloadMs;
+        _gpuReloads++;
+        try
+        {
+            _computer.IsGpuEnabled = false;
+            _computer.IsGpuEnabled = true;
+        }
+        catch (Exception ex)
+        {
+            Error = ex.Message;
+            return false;
+        }
+        _gpus = GpusOf(_computer.Hardware);
+        _lastGpu = null;
+        return true;
+    }
+
+    private static GpuEntry[] GpusOf(IEnumerable<IHardware> all) =>
+        all.Where(h => h.HardwareType is HardwareType.GpuNvidia or HardwareType.GpuAmd or HardwareType.GpuIntel)
+            .Select(h => new GpuEntry(h)).ToArray();
 
     private const int MaxResolveTries = 6;
 
@@ -206,6 +259,7 @@ public sealed class HardwareMonitor : IDisposable
         _memory = null;
         _gpus = [];
         _lastGpu = null;
+        _gpuReloads = 0;
     }
 
     public void Dispose()

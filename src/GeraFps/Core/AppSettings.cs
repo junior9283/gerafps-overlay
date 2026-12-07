@@ -10,17 +10,20 @@ public enum MetricGroup { Fps, Cpu, Gpu, Memory, Extras }
 
 public enum Metric
 {
-    Fps, Low1, FrameTime,
+    Fps, RealFps, GenFps, Low1, FrameTime,
     CpuName, CpuLoad, CpuTemp, CpuClock, CpuPower,
     GpuName, GpuLoad, GpuTemp, GpuHotSpot, GpuClock, GpuPower,
     Vram, Ram, ProcessName, Clock
 }
 
-public sealed class AppSettings
+public sealed class AppSettings : IJsonOnDeserializing
 {
     public static readonly IReadOnlyDictionary<Metric, string> MetricNames = new Dictionary<Metric, string>
     {
-        [Metric.Fps] = "FPS", [Metric.Low1] = "1% low", [Metric.FrameTime] = "Frametime",
+        [Metric.Fps] = "FPS",
+        [Metric.RealFps] = L.T("FPS reais (com geração de quadros)", "Real FPS (with frame generation)"),
+        [Metric.GenFps] = L.T("FPS gerados (geração de quadros)", "Generated FPS (frame generation)"),
+        [Metric.Low1] = "1% low", [Metric.FrameTime] = "Frametime",
         [Metric.CpuName] = L.T("Nome da CPU", "CPU name"),
         [Metric.CpuLoad] = L.T("Uso da CPU", "CPU usage"), [Metric.CpuTemp] = L.T("Temp. da CPU", "CPU temp"),
         [Metric.CpuClock] = L.T("Clock da CPU", "CPU clock"), [Metric.CpuPower] = L.T("Consumo da CPU", "CPU power"),
@@ -38,7 +41,7 @@ public sealed class AppSettings
     /// </summary>
     public static readonly (MetricGroup Group, string Label, Metric? Name, Metric[] Values)[] Rows =
     [
-        (MetricGroup.Fps, "FPS", null, [Metric.Fps, Metric.Low1, Metric.FrameTime]),
+        (MetricGroup.Fps, "FPS", null, [Metric.Fps, Metric.RealFps, Metric.GenFps, Metric.Low1, Metric.FrameTime]),
         (MetricGroup.Cpu, "CPU", Metric.CpuName, [Metric.CpuLoad, Metric.CpuTemp, Metric.CpuClock, Metric.CpuPower]),
         (MetricGroup.Gpu, "GPU", Metric.GpuName, [Metric.GpuLoad, Metric.GpuTemp, Metric.GpuHotSpot, Metric.GpuClock, Metric.GpuPower]),
         (MetricGroup.Memory, "VRAM", null, [Metric.Vram]),
@@ -80,6 +83,14 @@ public sealed class AppSettings
     /// <summary>Legado (até 1.4): "Gráfico de FPS". Migrado para <see cref="GraphMetrics"/> no Normalize.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool ShowFpsGraph { get; set; }
+    /// <summary>
+    /// Migrações já aplicadas. Configurações novas nascem na versão atual; um arquivo sem o campo
+    /// (antes da 1.6) é lido como 0: quem mostrava FPS ganha uma vez as métricas de FPS reais/gerados
+    /// (depois, desmarcá-las é respeitado).
+    /// </summary>
+    public int SettingsVersion { get; set; } = CurrentSettingsVersion;
+    public const int CurrentSettingsVersion = 1;
+    void IJsonOnDeserializing.OnDeserializing() => SettingsVersion = 0;
     public int UpdateIntervalMs { get; set; } = DefaultIntervalMs;
     public int TempWarn { get; set; } = 75;
     public int TempCrit { get; set; } = 90;
@@ -89,7 +100,7 @@ public sealed class AppSettings
 
     public HashSet<Metric> Metrics { get; set; } =
     [
-        Metric.Fps, Metric.Low1, Metric.FrameTime,
+        Metric.Fps, Metric.RealFps, Metric.GenFps, Metric.Low1, Metric.FrameTime,
         Metric.CpuLoad, Metric.CpuTemp,
         Metric.GpuLoad, Metric.GpuTemp, Metric.Vram, Metric.Ram,
     ];
@@ -115,6 +126,12 @@ public sealed class AppSettings
             GraphMetrics.Add(Metric.Fps);
             ShowFpsGraph = false;
         }
+        if (SettingsVersion < 1 && Metrics.Contains(Metric.Fps))
+        {
+            Metrics.Add(Metric.RealFps);
+            Metrics.Add(Metric.GenFps);
+        }
+        SettingsVersion = CurrentSettingsVersion;
         Monitor = Math.Max(0, Monitor);
         OffsetX = Math.Clamp(OffsetX, 0, 4000);
         OffsetY = Math.Clamp(OffsetY, 0, 4000);

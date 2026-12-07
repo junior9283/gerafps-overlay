@@ -32,7 +32,7 @@ O **GeraFPS** mostra por cima do jogo, em tempo real:
 
 | Grupo | Métricas |
 |---|---|
-| **FPS** | FPS atual, **1% low** (média dos 1% piores frames dos últimos 10 s) e **frametime** (ms) |
+| **FPS** | FPS atual, **1% low** (média dos 1% piores frames dos últimos 10 s) e **frametime** (ms). Com geração de quadros ativa, mostra também os **FPS reais** (renderizados pelo jogo) e os **gerados** separadamente |
 | **CPU** | modelo (ex.: Intel Core i5-10500H), uso (%), temperatura (°C), clock médio (GHz) e consumo (W) |
 | **GPU** | modelo (ex.: NVIDIA GeForce GTX 1650), uso (%), temperatura, *hot spot*, clock (MHz) e consumo (W) |
 | **Memória** | VRAM usada/total e RAM usada/total |
@@ -58,8 +58,9 @@ Temperaturas mudam de cor ao passar dos limites de **alerta** e **crítico**, qu
 
 - **Leve:** cerca de 0,3% da CPU total no PC de teste (1 atualização por segundo), e a captura de FPS desliga sozinha quando o overlay está oculto.
 - **Sem injeção no jogo:** o FPS é medido pelo **ETW** do Windows (mesma técnica do PresentMon da Intel). Nenhuma DLL é injetada e nenhum hook é feito no jogo, o que evita problemas com anti-cheat.
+- **Geração de quadros (frame generation):** separa os FPS **reais** (renderizados pelo jogo) dos **gerados** por DLSS/FSR/XeSS FG, também sem injeção (veja as perguntas frequentes).
 - **DirectX 9–12** pelos eventos de *Present* do DXGI/D3D9 (testado). **Vulkan e OpenGL** são cobertos pelos eventos do kernel gráfico, sem garantia em todos os jogos.
-- **NVIDIA, AMD e Intel** (CPU e GPU) suportados via [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor). Em notebooks com duas GPUs, mostra a GPU que o jogo está usando e só lê essa (a dedicada ociosa não é acordada à toa). Testado em Intel Core i5-10500H + NVIDIA GTX 1650 (Windows 11).
+- **NVIDIA, AMD e Intel** (CPU e GPU) suportados via [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor). Em notebooks com duas GPUs, mostra a GPU que o jogo está usando e só lê essa (a dedicada ociosa não é acordada à toa). O nome de CPU e GPU vem do próprio driver, então qualquer modelo aparece, inclusive lançamentos. Testado em Intel Core i5-10500H + NVIDIA GTX 1650 (Windows 11).
 - **Fácil de configurar:** tela de configurações com métricas, canto, monitor, fonte, cores, opacidade e layout em uma linha.
 - **Atalho global** para mostrar/ocultar (padrão `Ctrl+Shift+F12`).
 - **Inicia com o Windows** (opcional).
@@ -96,6 +97,17 @@ Sem o PawnIO, todo o resto funciona normalmente; só a temperatura, o clock e o 
 As configurações ficam em `%AppData%\GeraFPS\settings.json`.
 
 ### Perguntas frequentes
+
+<details><summary><b>Como os quadros gerados (frame generation) são identificados?</b></summary>
+
+Pelo mesmo ETW, sem injeção:
+
+- **Exato:** quando o gerador marca cada quadro como original ou gerado no provedor ETW *Intel-PresentMon*. É o caso do XeSS-FG e do FSR Frame Generation nas versões que emitem esse evento (ex.: FSR FG 4.0 em DX12). Versões mais antigas do FSR FG não emitem.
+- **Estimado:** quando o jogo emite marcadores de frame do Reflex (PCL) só para os quadros que ele renderiza, como fazem os jogos com DLSS Frame Generation. Gerados = quadros apresentados − frames do jogo. O valor aparece com `~` no overlay (ex.: `Ger ~180`).
+- **Não detectados:** geração sem nenhum desses sinais, como AFMF (driver da AMD), NVIDIA Smooth Motion e Lossless Scaling (outro processo apresenta os quadros). Nesses casos o FPS mostrado é o total, sem separar.
+
+"Real" e "Ger" só aparecem quando há geração de quadros; sem ela, o FPS já é todo real.
+</details>
 
 <details><summary><b>Por que pede administrador?</b></summary>
 
@@ -134,7 +146,8 @@ Para rodar sem instalar: `dotnet run --project src/GeraFps` (num terminal como a
 ### Como funciona
 
 ```
-ETW (DXGI / D3D9 / DxgKrnl Present) ──► PresentMonitor ──► FPS, 1% low, frametime (por processo)
+ETW (DXGI / D3D9 / DxgKrnl Present,  ──► PresentMonitor ──► FPS, 1% low, frametime, reais/gerados (por processo)
+     Intel-PresentMon, Reflex PCL)
 LibreHardwareMonitor (+ PawnIO)      ──► HardwareMonitor ──► CPU, GPU, VRAM, RAM
                                                      │
               janela em primeiro plano ──► OverlayFormatter ──► OverlayWindow
@@ -167,7 +180,7 @@ Issues e pull requests são bem-vindos. Antes de enviar, rode `dotnet test`.
 
 | Group | Metrics |
 |---|---|
-| **FPS** | current FPS, **1% low** (average of the worst 1% frames over the last 10 s) and **frametime** (ms) |
+| **FPS** | current FPS, **1% low** (average of the worst 1% frames over the last 10 s) and **frametime** (ms). With frame generation on, it also shows **real FPS** (rendered by the game) and **generated FPS** separately |
 | **CPU** | model (e.g. Intel Core i5-10500H), usage (%), temperature (°C), average clock (GHz) and power (W) |
 | **GPU** | model (e.g. NVIDIA GeForce GTX 1650), usage (%), temperature, hot spot, clock (MHz) and power (W) |
 | **Memory** | used/total VRAM and used/total RAM |
@@ -193,8 +206,9 @@ Temperatures change color when they cross your **warning** and **critical** thre
 
 - **Lightweight:** about 0.3% of total CPU on the test PC (one update per second). FPS capture turns itself off while the overlay is hidden.
 - **No injection:** FPS is measured with Windows **ETW** (the same technique as Intel's PresentMon). No DLL injection and no hooks into the game, which keeps it anti-cheat friendly.
+- **Frame generation:** splits **real** FPS (rendered by the game) from FPS **generated** by DLSS/FSR/XeSS FG, also without injection (see the FAQ).
 - **DirectX 9–12** through DXGI/D3D9 *Present* events (tested). **Vulkan and OpenGL** are covered by graphics-kernel events, not guaranteed in every game.
-- **NVIDIA, AMD and Intel** (CPU and GPU) supported via [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor). On dual-GPU laptops, it shows the GPU the game is running on and only reads that one (an idle dedicated GPU is not woken up needlessly). Tested on Intel Core i5-10500H + NVIDIA GTX 1650 (Windows 11).
+- **NVIDIA, AMD and Intel** (CPU and GPU) supported via [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor). On dual-GPU laptops, it shows the GPU the game is running on and only reads that one (an idle dedicated GPU is not woken up needlessly). CPU and GPU names come from the driver itself, so any model shows up, new releases included. Tested on Intel Core i5-10500H + NVIDIA GTX 1650 (Windows 11).
 - **Easy setup:** settings window for metrics, corner, monitor, font, colors, opacity and single-line layout.
 - **Global hotkey** to show/hide (default `Ctrl+Shift+F12`).
 - **Start with Windows** (optional).
@@ -225,6 +239,17 @@ Reading CPU temperatures requires a signed kernel driver. GeraFPS uses **[PawnIO
 Settings are stored in `%AppData%\GeraFPS\settings.json`.
 
 ### FAQ
+
+<details><summary><b>How are generated frames (frame generation) detected?</b></summary>
+
+Through the same ETW session, with no injection:
+
+- **Exact:** when the generator tags each frame as original or generated on the *Intel-PresentMon* ETW provider. That is XeSS-FG and FSR Frame Generation in the versions that emit this event (e.g. FSR FG 4.0 on DX12). Older FSR FG versions don't.
+- **Estimated:** when the game emits Reflex (PCL) frame markers only for the frames it renders, as games with DLSS Frame Generation do. Generated = presented frames − game frames. Shown with `~` in the overlay (e.g. `Gen ~180`).
+- **Not detected:** frame generation without either signal, such as AFMF (AMD driver), NVIDIA Smooth Motion and Lossless Scaling (another process presents the frames). In those cases the FPS shown is the total, not split.
+
+"Real" and "Gen" only appear while frame generation is active; without it, all FPS are real.
+</details>
 
 <details><summary><b>Why does it need administrator rights?</b></summary>
 

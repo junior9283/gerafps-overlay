@@ -50,7 +50,13 @@ public static class OverlayFormatter
             if (name is { } n) AddName(rows, s.Has(n), HardwareName(n, hw));
             List<OverlayValue>? values = null;
             foreach (var m in metrics)
-                if (s.ShowsNumber(m)) (values ??= new(5)).Add(Text(s, m, Raw(m, hw, fps), hw, c));
+            {
+                if (!s.ShowsNumber(m)) continue;
+                double? v = Raw(m, hw, fps);
+                // Sem geração de quadros, reais/gerados não se aplicam: some em vez de mostrar "--".
+                if (v is null && IsFrameGen(m)) continue;
+                (values ??= new(5)).Add(Text(s, m, v, hw, fps, c));
+            }
             if (values is not null) rows.Add(new OverlayRow(label, values));
         }
         if (s.Has(Metric.Clock)) rows.Add(new("", [new(now.ToString("HH:mm", c))]));
@@ -68,7 +74,7 @@ public static class OverlayFormatter
                 if (s.ShowsGraph(m))
                 {
                     double? v = Raw(m, hw, fps);
-                    samples.Add(new(m, label, v, Ceiling(m, hw), Text(s, m, v, hw, c)));
+                    samples.Add(new(m, label, v, Ceiling(m, hw), Text(s, m, v, hw, fps, c)));
                 }
         return samples;
     }
@@ -77,6 +83,8 @@ public static class OverlayFormatter
     public static double? Raw(Metric m, HardwareSnapshot hw, FrameStats fps) => m switch
     {
         Metric.Fps => fps.HasData ? fps.Fps : null,
+        Metric.RealFps => fps.HasFrameGen ? fps.RealFps : null,
+        Metric.GenFps => fps.HasFrameGen ? fps.GeneratedFps : null,
         Metric.Low1 => fps.HasData ? fps.Low1Fps : null,
         Metric.FrameTime => fps.HasData ? fps.FrameTimeMs : null,
         Metric.CpuLoad => hw.CpuLoad,
@@ -102,6 +110,9 @@ public static class OverlayFormatter
         _ => null,
     };
 
+    /// <summary>Reais/gerados só existem com geração de quadros (sem ela, real = FPS).</summary>
+    private static bool IsFrameGen(Metric m) => m is Metric.RealFps or Metric.GenFps;
+
     private static string? HardwareName(Metric m, HardwareSnapshot hw) => m switch
     {
         Metric.CpuName => hw.CpuName,
@@ -110,10 +121,13 @@ public static class OverlayFormatter
     };
 
     /// <summary>Texto da métrica a partir do valor já lido (<paramref name="v"/>), com unidade e severidade.</summary>
-    private static OverlayValue Text(AppSettings s, Metric m, double? v, HardwareSnapshot hw, IFormatProvider c) =>
+    private static OverlayValue Text(AppSettings s, Metric m, double? v, HardwareSnapshot hw, FrameStats fps, IFormatProvider c) =>
         m switch
         {
             Metric.Fps => new(F(v, "0", "", c)),
+            // "~": gerados estimados pelos marcadores de frame do jogo (Reflex), não informados quadro a quadro.
+            Metric.RealFps or Metric.GenFps => new((m == Metric.RealFps ? "Real " : L.T("Ger ", "Gen "))
+                + (fps.GeneratedEstimated ? "~" : "") + F(v, "0", "", c)),
             Metric.Low1 => new("1% " + F(v, "0", "", c)),
             Metric.FrameTime => new(F(v, "0.0", " ms", c)),
             Metric.CpuLoad or Metric.GpuLoad => new(F(v, "0", "%", c)),
